@@ -381,3 +381,44 @@ test('back up to a file and restore it into an empty app', { skip: !playwright }
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('Progress tab charts existing history and filters by hand', { skip: !playwright }, async () => {
+  const ctx = await browser.newContext({ ...playwright.devices['iPhone 11'] });
+  // Three days of synthetic history: left thumb on days 1-2, both on day 3.
+  await ctx.addInitScript(() => {
+    if (localStorage.getItem('seeded')) return;
+    const taps = [];
+    const letters = 'asdfghjkl';
+    for (let d = 0; d < 3; d++) {
+      const start = new Date(2026, 10, 20 + d, 9).getTime();
+      for (let i = 0; i < 40; i++) {
+        const ch = letters[i % letters.length];
+        const miss = i % (8 + d * 4) === 0;
+        taps.push({ t: start + i * 250, s: d + 1, e: d + 1, f: 1, h: d < 2 ? 'left' : 'both', intended: ch, registered: miss ? 'q' : ch, dx: 6 - d * 2, dy: 4, keyW: 34.7, keyH: 45 });
+      }
+    }
+    localStorage.setItem('typing-trainer.taps.v1', JSON.stringify(taps));
+    localStorage.setItem('typing-trainer.prefs', JSON.stringify({ hand: 'left' }));
+    localStorage.setItem('seeded', '1');
+  });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e));
+  await page.goto(base);
+  await page.waitForSelector('.key');
+  await page.click('[data-tab-btn="progress"]');
+  assert.equal(await page.locator('#progress-view svg.chart').count(), 5);
+  assert.equal(await page.locator('#chart-wpm circle.pt').count(), 2, 'left thumb: two days');
+  assert.equal(await page.locator('#chart-miss .endlab').count(), 2, 'two series are labeled');
+  await page.selectOption('#prog-hand', 'all');
+  assert.equal(await page.locator('#chart-wpm circle.pt').count(), 3);
+  assert.equal(await page.locator('.prog-table tbody tr').count(), 3);
+  await page.selectOption('#prog-by', 'session');
+  assert.equal(await page.locator('#chart-wpm circle.pt').count(), 3);
+  // Tap a chart for a readout.
+  const box = await page.locator('#chart-acc svg').boundingBox();
+  await page.mouse.move(box.x + box.width - 20, box.y + 40);
+  assert.match(await page.locator('#chart-acc .chart-tip').textContent(), /%/);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
