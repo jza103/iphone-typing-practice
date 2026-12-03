@@ -102,3 +102,24 @@ test('a miss inside a retype adds one more copy', () => {
   type(s, ' ab ab cd');
   assert.ok(s.done);
 });
+
+test('spelling slips still miss the word but are counted apart from aim misses', () => {
+  const s = new Session('tomorrow is', { repeatMisses: 2 });
+  // "tommorrow": an m where the second o should be, flagged as a slip.
+  type(s, 'tom');
+  s.input('m', { slip: true });
+  type(s, 'orrow');
+  const st = s.stats();
+  assert.equal(st.slips, 1);
+  assert.equal(st.misses, 0);
+  assert.ok(st.accuracy < 100);
+  assert.equal(s.text, 'tomorrow tomorrow tomorrow is', 'word is still retyped');
+});
+
+test('extra taps while stuck after a slip do not change the counts', () => {
+  const s = new Session('ab');
+  s.input('x', { slip: true });
+  s.input('y');
+  s.input('z', { slip: true });
+  assert.deepEqual([s.stats().slips, s.stats().misses], [1, 0]);
+});

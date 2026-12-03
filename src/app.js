@@ -1,5 +1,5 @@
 import { Keyboard } from './keyboard.js';
-import { keyById, center } from './layout.js';
+import { keyById, center, classifyMiss } from './layout.js';
 import { Session } from './session.js';
 import { PROMPTS, WORDS, DRILLS } from './prompts.js';
 import { loadTaps, saveTaps, clearTaps, loadWordStats, saveWordStats, clearWordStats } from './storage.js';
@@ -44,8 +44,9 @@ function savePrefs() {
 
 const HAND_NAMES = { left: 'left thumb', right: 'right thumb', both: 'both thumbs' };
 
-function handTaps() {
-  return state.taps.filter((t) => (t.h || 'both') === prefs.hand);
+// Spelling slips (meant to hit the wrong key) are left out of aim stats.
+function handTaps({ withSlips = false } = {}) {
+  return state.taps.filter((t) => (t.h || 'both') === prefs.hand && (withSlips || !t.slip));
 }
 
 function handWords() {
@@ -74,7 +75,8 @@ function handleTap({ key, x, y, downX, downY, layout }) {
   const intendedChar = s.expected;
   const intendedKey = layout.keys.find((k) => k.char === intendedChar);
   const registered = key.char ?? null;
-  const result = s.input(registered);
+  const slip = key.char !== intendedChar && classifyMiss(layout, intendedKey, x, y) === 'slip';
+  const result = s.input(registered, { slip });
   if (!result) return;
 
   // While stuck on a letter, wrong taps are usually you carrying on with the
@@ -97,10 +99,11 @@ function handleTap({ key, x, y, downX, downY, layout }) {
     keyH: round(intendedKey.h),
     f: result.firstTry ? 1 : 0,
     h: prefs.hand,
+    ...(slip ? { slip: 1 } : {}),
   });
   state.taps = saveTaps(state.taps);
 
-  kb.flashTap({ x, y, downX, downY, ok: result.ok, intendedKey });
+  kb.flashTap({ x, y, downX, downY, ok: result.ok, slip, intendedKey });
   if (!result.ok) {
     $('#prompt').classList.remove('shake');
     void $('#prompt').offsetWidth;
@@ -189,8 +192,9 @@ function renderPrompt() {
   [...s.text].forEach((ch, i) => {
     const span = document.createElement('span');
     span.textContent = i === 0 ? ch.toUpperCase() : ch;
-    if (i < s.pos) span.className = s.errorsAt.has(i) ? 'done err' : 'done';
-    else if (i === s.pos) span.className = s.errorsAt.has(i) ? 'cur err' : 'cur';
+    const err = s.slipsAt.has(i) ? ' err slip' : s.errorsAt.has(i) ? ' err' : '';
+    if (i < s.pos) span.className = `done${err}`;
+    else if (i === s.pos) span.className = `cur${err}`;
     if (ch === ' ') span.classList.add('sp');
     if (s.isRepeat(i)) span.classList.add('rep');
     frag.append(span);
@@ -206,6 +210,7 @@ function renderPrompt() {
   $('#wpm').textContent = Math.round(st.wpm);
   $('#acc').textContent = `${Math.round(st.accuracy)}%`;
   $('#misses').textContent = st.misses;
+  $('#slips').textContent = st.slips;
   $('#done-banner').hidden = !s.done;
 }
 
@@ -236,6 +241,7 @@ function renderMap() {
   const bias = overallBias(letterTaps);
   const conf = topConfusions(letterTaps, 5);
 
+  const slipCount = handTaps({ withSlips: true }).filter((t) => t.slip).length;
   $('#map-summary').innerHTML = letterTaps.length
     ? `
       <div class="tiles">
@@ -245,9 +251,13 @@ function renderMap() {
       </div>
       ${
         conf.length
-          ? `<p class="conf">Most common slips: ${conf
+          ? `<p class="conf">Most common aim misses: ${conf
               .map((c) => `<span class="pill">${label(c.intended)} → ${label(c.registered)} ×${c.count}</span>`)
               .join(' ')}</p>`
+          : ''
+      }${
+        slipCount
+          ? `<p class="fine">${slipCount} spelling slip${slipCount === 1 ? '' : 's'} (taps that landed well away from the key you needed) left out, since you meant to hit that key.</p>`
           : ''
       }`
     : '<p class="empty">No taps logged yet. Type a few prompts on the Practice tab, then come back.</p>';

@@ -20,6 +20,11 @@ that registered.
   key doesn't advance, so each tap has a clear intended key. Accuracy counts
   each letter once: taps made while stuck on a letter don't count again (and
   aren't logged to the tap map, since you were aiming at the next letter).
+- **Aim misses vs spelling slips**: a wrong tap that lands within one key width
+  of the key you needed is an aim miss (red). One that lands further away, like
+  "m" for the second "o" in "tommorrow", is a spelling slip (orange): the word
+  still counts as missed and gets retyped, but the tap is left out of the tap
+  map, aim offsets and weak letters.
 - **Retype misses** (off, 1×, 2×, 3×, 5×): finish a word with a miss in it and
   that many copies are added right after it. A miss inside a copy adds one more.
 - **Weak spots**: tracks the letters and words you miss. Anything missed more

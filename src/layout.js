@@ -100,6 +100,19 @@ export function hitTest(layout, x, y) {
   return best;
 }
 
+/**
+ * Was a wrong tap an aim miss (finger slipped onto a neighbour) or a spelling
+ * slip (you meant to hit that other key)? If the touch landed within one key
+ * width of the key you needed, it was close enough to be aim; if it landed
+ * further away, e.g. on "m" when the word needed "o", you were aiming
+ * somewhere else on purpose.
+ */
+export const SLIP_DISTANCE = 1; // in key widths from the intended key's edge
+
+export function classifyMiss(layout, intendedKey, x, y) {
+  return distanceToKey(intendedKey, x, y) <= layout.keyW * SLIP_DISTANCE ? 'aim' : 'slip';
+}
+
 export function keyById(layout, id) {
   return layout.keys.find((k) => k.id === id) || null;
 }

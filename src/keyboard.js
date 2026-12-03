@@ -162,10 +162,10 @@ export class Keyboard {
   }
 
   /** Flash where a touch landed. `intendedKey` is outlined on a miss. */
-  flashTap({ x, y, downX, downY, ok, intendedKey }) {
+  flashTap({ x, y, downX, downY, ok, slip = false, intendedKey }) {
     if (!this.showTaps) return;
     const g = document.createElementNS(SVG_NS, 'g');
-    g.classList.add('flash', ok ? 'hit' : 'miss');
+    g.classList.add('flash', ok ? 'hit' : slip ? 'slip' : 'miss');
     if (!ok && intendedKey) {
       const r = document.createElementNS(SVG_NS, 'rect');
       for (const [k, v] of Object.entries({ x: intendedKey.x, y: intendedKey.y, width: intendedKey.w, height: intendedKey.h })) {

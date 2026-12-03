@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { computeLayout, hitTest, keyById, center, ROWS } from '../src/layout.js';
+import { computeLayout, hitTest, keyById, center, ROWS, classifyMiss } from '../src/layout.js';
 
 const L = computeLayout(414);
 
@@ -90,4 +90,14 @@ test('hiding the prediction bar drops its hit area and moves the keys up', () =>
   assert.equal(keyById(off, 'suggest'), null);
   assert.ok(keyById(off, 'q').y < keyById(L, 'q').y);
   assert.equal(hitTest(off, 30, 2).id, 'q');
+});
+
+test('classifyMiss: near neighbours are aim misses, far keys are spelling slips', () => {
+  const o = keyById(L, 'o');
+  const at = (id) => center(keyById(L, id));
+  for (const id of ['p', 'i', 'k', 'l']) assert.equal(classifyMiss(L, o, at(id).x, at(id).y), 'aim', id);
+  for (const id of ['m', 'u', 't', 'a', 'space']) assert.equal(classifyMiss(L, o, at(id).x, at(id).y), 'slip', id);
+  // Anything more than a key width past the target's edge is a slip, even on a neighbour's far side.
+  const i = keyById(L, 'i');
+  assert.equal(classifyMiss(L, o, i.x + 2, at('i').y), 'slip');
 });
