@@ -439,14 +439,21 @@ function renderMap() {
       ? state.taps.filter((t) => ex && t.e === ex.id && isSlipTap(t)).length
       : handTaps({ withSlips: true }).filter(isSlipTap).length;
   const handName = (h) => HAND_NAMES[h || 'both'];
+  // iOS keyboard exercises have no positions, so the map can't show them.
+  const lastIos = state.native.at(-1)?.t ?? 0;
+  const iosNewer = state.range === 'exercise' && lastIos > (state.taps.at(-1)?.t ?? 0);
+  const iosNote = iosNewer
+    ? `<span class="na">Your last exercise was on the <b>iOS keyboard</b>, which has no tap map (a web page can’t see where you touch it). Its speed and accuracy are on the Progress tab.</span> `
+    : '';
   $('#map-scope').innerHTML =
-    state.range === 'exercise'
+    iosNote +
+    (state.range === 'exercise'
       ? ex
-        ? `Last exercise: <b>${ex.label}</b> with ${handName(ex.hand)}${
+        ? `${iosNewer ? 'Showing your last exercise on this app’s keyboard' : 'Last exercise'}: <b>${ex.label}</b> with ${handName(ex.hand)}${
             ex.letters ? `, showing only ${ex.letters.map((l) => l.toUpperCase()).join(', ')}` : ''
           }.`
-        : 'No exercise logged yet.'
-      : `Taps made with <b>${handName(prefs.hand)}</b>.`;
+        : 'No exercise on this app’s keyboard logged yet.'
+      : `Taps made with <b>${handName(prefs.hand)}</b>.`);
   $('#map-summary').innerHTML = letterTaps.length
     ? `
       <div class="tiles">
@@ -774,9 +781,14 @@ $('#words-table tbody').addEventListener('click', (e) => {
 });
 $('#skip').addEventListener('click', nextPrompt);
 $('#next').addEventListener('click', nextPrompt);
+function setRange(value) {
+  state.range = value;
+  prefs.mapRange = value;
+  savePrefs();
+  $('#range').value = value;
+}
 $('#to-map').addEventListener('click', () => {
-  state.range = 'exercise';
-  $('#range').value = 'exercise';
+  setRange('exercise');
   showTab('map');
 });
 
@@ -785,7 +797,7 @@ $('#misses-only').addEventListener('change', (e) => {
   renderMap();
 });
 $('#range').addEventListener('change', (e) => {
-  state.range = e.target.value;
+  setRange(e.target.value);
   renderMap();
 });
 $('#key-table tbody').addEventListener('click', (e) => {
@@ -894,6 +906,13 @@ document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: fals
 
 layoutAll();
 if (prefs.keyboard !== 'ios') prefs.keyboard = 'app';
+// A reload (like "Tap to update") can bring back the menus' old values on
+// screen while the app starts fresh, so the map said "Last exercise" but
+// showed everything. Set every control from the app's own state instead.
+state.range = ['all', 'exercise', 'last200', 'session'].includes(prefs.mapRange) ? prefs.mapRange : 'all';
+$('#range').value = state.range;
+$('#misses-only').checked = state.missesOnly;
+$('#source').value = state.source;
 document.body.dataset.keyboard = prefs.keyboard;
 for (const b of document.querySelectorAll('[data-kb-btn]')) b.setAttribute('aria-pressed', String(b.dataset.kbBtn === prefs.keyboard));
 showTab('practice');

@@ -480,3 +480,43 @@ test('iOS keyboard test: types in a real text box, logs keystrokes apart, and co
   assert.deepEqual(errors, []);
   await page.context().close();
 });
+
+test('Last exercise on the tap map: follows the app keyboard after an iOS keyboard exercise, and survives a reload', { skip: !playwright }, async () => {
+  const { page, errors } = await phonePage();
+  const tapExpected = async (n) => {
+    for (let i = 0; i < n; i++) {
+      const id = await page.evaluate(() => {
+        const ch = window.__trainer.state.session.expected;
+        return ch === ' ' ? 'space' : ch;
+      });
+      const c = await keyCenter(page, id);
+      await page.touchscreen.tap(c.x, c.y);
+    }
+  };
+  await tapExpected(3);
+  await page.click('[data-kb-btn="ios"]');
+  await page.keyboard.type('x');
+  await page.click('[data-tab-btn="map"]');
+  await page.selectOption('#range', 'exercise');
+  assert.match(await page.textContent('#map-scope'), /last exercise was on the iOS keyboard/);
+  assert.match(await page.textContent('#map-scope'), /Showing your last exercise on this app’s keyboard/);
+
+  // Back to the app keyboard: a new exercise, and the map follows it.
+  await page.click('[data-tab-btn="practice"]');
+  await page.click('[data-kb-btn="app"]');
+  await tapExpected(2);
+  const ex = await page.evaluate(() => window.__trainer.state.exercise.id);
+  await page.click('[data-tab-btn="map"]');
+  assert.doesNotMatch(await page.textContent('#map-scope'), /iOS keyboard/);
+  assert.equal(await page.evaluate(() => window.__trainer.state.lastExercise.id), ex);
+  assert.equal(await page.locator('#key-table tbody tr').count() > 0, true);
+
+  // After a reload (like "Tap to update") the menu and the map still agree.
+  await page.reload();
+  await page.waitForSelector('.key');
+  await page.click('[data-tab-btn="map"]');
+  assert.equal(await page.inputValue('#range'), 'exercise');
+  assert.match(await page.textContent('#map-scope'), /Last exercise/);
+  assert.deepEqual(errors, []);
+  await page.context().close();
+});

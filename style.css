@@ -329,3 +329,4 @@ i.sw.s-ios { background: var(--c-ios); }
 #prog-compare th:first-child, #prog-compare td:first-child { text-align: left; }
 #prog-compare td.sub { padding-left: 14px; color: var(--muted); }
 #prog-compare p { margin: 6px 0; }
+#map-scope .na { display: block; margin-bottom: 4px; color: var(--text); }
