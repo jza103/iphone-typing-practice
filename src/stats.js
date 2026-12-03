@@ -45,6 +45,9 @@ export function summarizeByKey(taps) {
       missRate: misses.length / list.length,
       meanDx: mean(list.map((t) => t.dx)),
       meanDy: mean(list.map((t) => t.dy)),
+      // Where the misses alone land, which can differ a lot from all taps.
+      missMeanDx: mean(misses.map((t) => t.dx)),
+      missMeanDy: mean(misses.map((t) => t.dy)),
       confusions: [...conf.entries()].sort((a, b) => b[1] - a[1]),
     });
   }

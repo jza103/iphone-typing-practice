@@ -29,6 +29,8 @@ test('summarizeByKey groups by intended key', () => {
   assert.equal(n.meanDx, 10);
   assert.equal(n.meanDy, 2);
   assert.deepEqual(n.confusions, [['m', 2]]);
+  assert.equal(n.missMeanDx, 13);
+  assert.equal(n.missMeanDy, 2);
   assert.equal(s.get('a').misses, 0);
 });
 

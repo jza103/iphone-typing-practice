@@ -125,13 +125,14 @@
       <div class="map-wrap"><svg id="map" role="img" aria-label="Tap map"></svg></div>
       <p class="legend">
         <span class="sw hit"></span> hit &nbsp; <span class="sw miss"></span> miss &nbsp;
-        <span class="sw mean"></span> your average landing point (line from key center).
+        <span class="sw mean"></span> average of all taps &nbsp; <span class="sw missmean"></span> average of just
+        the misses (shown with Misses only, or when you zoom in on a key). Lines run from the key center.
         Dots are drawn relative to the key you <i>meant</i> to hit. <span id="focus-label"></span>
       </p>
 
       <table id="key-table">
         <thead>
-          <tr><th>Key</th><th>Taps</th><th>Miss</th><th>Avg aim</th><th>Mostly hit instead</th></tr>
+          <tr><th>Key</th><th>Taps</th><th>Miss</th><th id="aim-col">Avg aim</th><th>Mostly hit instead</th></tr>
         </thead>
         <tbody></tbody>
       </table>

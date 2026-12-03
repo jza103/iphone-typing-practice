@@ -1,5 +1,5 @@
 import { Keyboard } from './keyboard.js';
-import { keyById, center, classifyMiss } from './layout.js';
+import { keyById, center, classifyMiss, isSlipTap } from './layout.js';
 import { Session } from './session.js';
 import { PROMPTS, WORDS, DRILLS } from './prompts.js';
 import { loadTaps, saveTaps, clearTaps, loadWordStats, saveWordStats, clearWordStats } from './storage.js';
@@ -53,7 +53,7 @@ const HAND_NAMES = { left: 'left thumb', right: 'right thumb', both: 'both thumb
 
 // Spelling slips (meant to hit the wrong key) are left out of aim stats.
 function handTaps({ withSlips = false } = {}) {
-  return state.taps.filter((t) => (t.h || 'both') === prefs.hand && (withSlips || !t.slip));
+  return state.taps.filter((t) => (t.h || 'both') === prefs.hand && (withSlips || !isSlipTap(t)));
 }
 
 function handWords() {
@@ -83,6 +83,15 @@ function handleTap({ key, x, y, downX, downY, layout }) {
   const intendedKey = layout.keys.find((k) => k.char === intendedChar);
   const registered = key.char ?? null;
   const slip = key.char !== intendedChar && classifyMiss(layout, intendedKey, x, y) === 'slip';
+
+  // A deliberate press of a key that types nothing (shift to capitalize,
+  // delete, return, 123, a prediction) isn't a miss: it lands well away from
+  // the letter you need, so you clearly meant it. Shift toggles like iOS.
+  // A non-letter key hit by accident right next to your target still counts.
+  if (key.char == null && slip) {
+    if (key.id === 'shift') kb.setShift(!kb.shift);
+    return;
+  }
   const result = s.input(registered, { slip });
   if (!result) return;
 
@@ -269,7 +278,7 @@ function filteredTaps() {
     const ex = state.lastExercise;
     if (!ex) return [];
     const only = exerciseLetters();
-    return state.taps.filter((t) => t.e === ex.id && !t.slip && (!only || only.has(t.intended)));
+    return state.taps.filter((t) => t.e === ex.id && !isSlipTap(t) && (!only || only.has(t.intended)));
   }
   const taps = handTaps();
   if (state.range === 'session') return taps.filter((t) => t.s === state.sessionId);
@@ -299,8 +308,8 @@ function renderMap() {
   const ex = state.lastExercise;
   const slipCount =
     state.range === 'exercise'
-      ? state.taps.filter((t) => ex && t.e === ex.id && t.slip).length
-      : handTaps({ withSlips: true }).filter((t) => t.slip).length;
+      ? state.taps.filter((t) => ex && t.e === ex.id && isSlipTap(t)).length
+      : handTaps({ withSlips: true }).filter(isSlipTap).length;
   const handName = (h) => HAND_NAMES[h || 'both'];
   $('#map-scope').innerHTML =
     state.range === 'exercise'
@@ -342,12 +351,21 @@ function renderMap() {
         <td class="k">${label(s.key)}</td>
         <td>${s.count}</td>
         <td class="${s.missRate >= 0.15 ? 'bad' : ''}">${Math.round(s.missRate * 100)}%</td>
-        <td>${s.count >= 3 ? describeOffset(s.meanDx, s.meanDy) : '–'}</td>
+        <td>${
+          state.missesOnly
+            ? s.misses
+              ? describeOffset(s.missMeanDx, s.missMeanDy)
+              : '–'
+            : s.count >= 3
+              ? describeOffset(s.meanDx, s.meanDy)
+              : '–'
+        }</td>
         <td>${top ? `${label(top[0])} ×${top[1]}` : '–'}</td>
       </tr>`;
     })
     .join('');
   $('#key-table tbody').innerHTML = rows;
+  $('#aim-col').textContent = state.missesOnly ? 'Avg miss' : 'Avg aim';
 }
 
 const label = keyLabel;

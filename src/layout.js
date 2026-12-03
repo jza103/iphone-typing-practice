@@ -113,6 +113,19 @@ export function classifyMiss(layout, intendedKey, x, y) {
   return distanceToKey(intendedKey, x, y) <= layout.keyW * SLIP_DISTANCE ? 'aim' : 'slip';
 }
 
+/**
+ * The same test on a logged tap, from its offset to the intended key's center.
+ * Taps logged before slips were classified have no `slip` field, so this lets
+ * old data be judged the same way as new.
+ */
+export function isSlipTap(t) {
+  if (t.slip) return true;
+  if (t.slip === 0 || t.registered === t.intended || !t.keyW) return false;
+  const ex = Math.max(Math.abs(t.dx) - t.keyW / 2, 0);
+  const ey = Math.max(Math.abs(t.dy) - (t.keyH || t.keyW) / 2, 0);
+  return Math.hypot(ex, ey) > t.keyW * SLIP_DISTANCE;
+}
+
 export function keyById(layout, id) {
   return layout.keys.find((k) => k.id === id) || null;
 }
