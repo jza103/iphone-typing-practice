@@ -249,3 +249,11 @@ table.list .emptycell { color: var(--muted); }
 .tiles { flex-wrap: wrap; }
 .tiles .tile { flex: 1 1 40%; }
 td .n { color: var(--muted); font-weight: 400; font-size: 12px; }
+
+.update-banner {
+  position: fixed; z-index: 10; left: 12px; right: 12px; top: calc(env(safe-area-inset-top) + 8px);
+  border: 0; border-radius: 12px; padding: 12px 14px; text-align: left;
+  background: var(--accent); color: #fff; font-size: 15px; box-shadow: 0 4px 16px rgb(0 0 0 / 0.35);
+}
+.update-banner[hidden] { display: none; }
+.build-line { text-align: center; }

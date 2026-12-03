@@ -315,3 +315,35 @@ test('tap map draws a misses-only average when Misses only is on', { skip: !play
   assert.deepEqual(errors, []);
   await page.context().close();
 });
+
+test('shows the build and offers an update when a newer build is deployed', { skip: !playwright }, async () => {
+  const ctx = await browser.newContext({ ...playwright.devices['iPhone 11'] });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e));
+  let remote = { sha: 'aaa1111', run: 5, date: '2026-12-03T05:00:00Z' };
+  await page.route('**/src/build.js', async (route) => {
+    const res = await route.fetch();
+    const body = (await res.text()).replace("sha: 'dev', run: 0, date: ''", "sha: 'aaa1111', run: 5, date: '2026-12-03T05:00:00Z'");
+    await route.fulfill({ response: res, body });
+  });
+  await page.route('**/version.json*', (route) => route.fulfill({ json: remote }));
+  await page.goto(base);
+  await page.waitForSelector('.key');
+  assert.match(await page.locator('#practice .build-info').textContent(), /^Build 5 · aaa1111/);
+  await page.waitForTimeout(200);
+  assert.equal(await page.locator('#update-banner').isVisible(), false, 'same build: no banner');
+
+  // Log a tap, then a new build appears; coming back to the app shows the banner.
+  const c = await keyCenter(page, 'q');
+  await page.touchscreen.tap(c.x, c.y);
+  remote = { sha: 'bbb2222', run: 6, date: '2026-12-03T06:00:00Z' };
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await page.locator('#update-banner').waitFor({ state: 'visible' });
+  assert.match(await page.locator('#update-what').textContent(), /Build 6 · bbb2222/);
+  await Promise.all([page.waitForEvent('load'), page.click('#update-banner')]);
+  await page.waitForSelector('.key');
+  assert.equal(await page.evaluate(() => window.__trainer.state.taps.length), 1, 'data survives the update');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

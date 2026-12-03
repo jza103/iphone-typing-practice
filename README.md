@@ -62,6 +62,18 @@ Data stays in your browser's localStorage on that device.
 Open the live link in Safari, then Share → **Add to Home Screen** for a
 full-screen app with no Safari toolbar.
 
+### Updates and your data
+
+The app shows its build ("Build 14 · a1b2c3d · Dec 3, 5:21 AM") at the bottom
+of Practice and Tap map. When a newer build is deployed, a blue "New version
+available" banner appears (checked on launch, whenever you switch back to the
+app, and every 5 minutes); tap it to reload. Updates never touch your data.
+
+All history (taps, word stats, settings) lives in the browser's localStorage
+on the phone. A Home Screen app has its own storage, separate from Safari's.
+Nothing is uploaded; Export JSON on the Tap map makes a backup. Removing the
+Home Screen icon deletes that storage.
+
 ## Develop
 
 No build step or dependencies: plain HTML, CSS and ES modules.

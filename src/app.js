@@ -1,4 +1,5 @@
 import { Keyboard } from './keyboard.js';
+import { BUILD, describeBuild, isNewer } from './build.js';
 import { keyById, center, classifyMiss, isSlipTap } from './layout.js';
 import { Session } from './session.js';
 import { PROMPTS, WORDS, DRILLS } from './prompts.js';
@@ -549,9 +550,52 @@ showTab('practice');
 setHand(['left', 'right', 'both'].includes(prefs.hand) ? prefs.hand : 'both');
 if (!state.session) nextPrompt();
 
+// ---------- updates ----------
+// A Home Screen app on iOS is usually resumed rather than reloaded, so it can
+// keep running an old build for days. Check version.json (never cached) on
+// launch, whenever the app comes back to the foreground, and every few
+// minutes, and offer a reload when a newer build is deployed. Reloading keeps
+// all your data: it lives in localStorage, which updates don't touch.
+
+for (const el of document.querySelectorAll('.build-info')) el.textContent = describeBuild();
+
+let swReg = null;
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
+  navigator.serviceWorker
+    .register('./sw.js', { updateViaCache: 'none' })
+    .then((r) => (swReg = r))
+    .catch(() => {});
 }
+
+async function checkForUpdate() {
+  if (BUILD.sha === 'dev') return;
+  try {
+    const res = await fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) return;
+    const remote = await res.json();
+    if (isNewer(remote)) {
+      $('#update-banner').hidden = false;
+      $('#update-what').textContent = describeBuild(remote);
+    }
+  } catch {
+    /* offline */
+  }
+  swReg?.update().catch(() => {});
+}
+
+$('#update-banner').addEventListener('click', () => {
+  $('#update-banner').textContent = 'Updating…';
+  location.reload();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') checkForUpdate();
+});
+window.addEventListener('pageshow', checkForUpdate);
+setInterval(checkForUpdate, 5 * 60 * 1000);
+checkForUpdate();
+
+// Ask iOS to treat our storage as persistent so it isn't evicted.
+navigator.storage?.persist?.().catch(() => {});
 
 // Exposed for debugging in the console.
 window.__trainer = { state, keyById, WORD_WINDOW };

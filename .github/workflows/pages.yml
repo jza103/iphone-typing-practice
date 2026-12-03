@@ -38,6 +38,15 @@ jobs:
         run: |
           mkdir _site
           cp -r index.html style.css sw.js manifest.webmanifest icon.svg icon-180.png icon-512.png src _site/
+      - name: Stamp build number
+        # The app shows this and compares it with version.json to offer updates.
+        run: |
+          SHA="${GITHUB_SHA::7}"
+          DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          printf '{"sha":"%s","run":%s,"date":"%s"}\n' "$SHA" "$GITHUB_RUN_NUMBER" "$DATE" > _site/version.json
+          sed -i "s/sha: 'dev', run: 0, date: ''/sha: '$SHA', run: $GITHUB_RUN_NUMBER, date: '$DATE'/" _site/src/build.js
+          grep -q "sha: '$SHA'" _site/src/build.js
+          cat _site/version.json
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
