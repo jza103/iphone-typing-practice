@@ -25,6 +25,7 @@ export class Session {
     this.startedAt = null;
     this.endedAt = null;
     this.errorsAt = new Set(); // positions where the first tap was wrong
+    this.slipsAt = new Set(); // ...of which the wrong tap was a spelling slip, not an aim miss
     this.repeats = []; // [start, end) ranges of inserted retype words
   }
 
@@ -44,9 +45,12 @@ export class Session {
   /**
    * Feed one registered character. Returns { ok, intended, firstTry }, where
    * firstTry is false for taps made while already stuck on this letter.
+   * Pass { slip: true } when a wrong tap was a spelling slip rather than an
+   * aim miss: the word still counts as missed (and gets retyped), but it's
+   * reported separately from aim misses.
    * Returns null (and ignores the input) once the session is finished.
    */
-  input(ch) {
+  input(ch, { slip = false } = {}) {
     if (this.done) return null;
     if (this.startedAt === null) this.startedAt = this.now();
     const intended = this.expected;
@@ -57,8 +61,9 @@ export class Session {
       this.pos += 1;
       this.wordFinished();
       if (this.done) this.endedAt = this.now();
-    } else {
+    } else if (firstTry) {
       this.errorsAt.add(this.pos);
+      if (slip) this.slipsAt.add(this.pos);
     }
     return { ok, intended, firstTry };
   }
@@ -99,12 +104,13 @@ export class Session {
   stats() {
     // Letters attempted: everything typed, plus the current one if it's been missed.
     const attempted = this.pos + (this.stuck ? 1 : 0);
-    const misses = this.errorsAt.size;
+    const errors = this.errorsAt.size;
     return {
       wpm: wpm(this.pos, this.elapsedMs()),
-      accuracy: accuracy(attempted - misses, attempted),
+      accuracy: accuracy(attempted - errors, attempted),
       taps: this.taps,
-      misses,
+      misses: errors - this.slipsAt.size, // aim misses
+      slips: this.slipsAt.size, // spelling slips
     };
   }
 }

@@ -61,7 +61,8 @@
       <div class="stats">
         <div><b id="wpm">0</b><span>WPM</span></div>
         <div><b id="acc">100%</b><span>accuracy</span></div>
-        <div><b id="misses">0</b><span>misses</span></div>
+        <div><b id="misses">0</b><span>aim misses</span></div>
+        <div><b id="slips">0</b><span>spelling</span></div>
       </div>
 
       <div id="done-banner" class="done-banner" hidden>
@@ -77,7 +78,9 @@
         stuck on it. With a <b>retype</b> option on, any word you miss gets added again
         <span class="rep-sample">underlined</span> right after it.
         With <b>Show my taps</b> on, a dot marks exactly where each touch landed. Green means it hit the key you
-        needed; red means it didn't, and the key you needed gets outlined.
+        needed; red means a near miss, with the key you needed outlined. Orange means a <b>spelling slip</b>: the tap
+        landed cleanly more than a key away, so you meant to hit that letter. The word still counts as missed and gets
+        retyped, but it doesn't count against your aim or the tap map.
       </p>
     </main>
 

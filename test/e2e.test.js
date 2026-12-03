@@ -202,3 +202,30 @@ test('weak spots, hand modes and the prediction bar toggle', { skip: !playwright
   assert.deepEqual(errors, []);
   await page.context().close();
 });
+
+test('a far-off wrong key is a spelling slip: word missed, aim stats untouched', { skip: !playwright }, async () => {
+  const { page, errors } = await phonePage();
+  await page.selectOption('#repeat', '1');
+  await page.click('#skip');
+  const text = await page.evaluate(() => window.__trainer.state.session.text);
+  const word = text.split(' ')[0];
+  const id = (ch) => (ch === ' ' ? 'space' : ch);
+  const tapKey = async (k) => {
+    const c = await keyCenter(page, k);
+    await page.touchscreen.tap(c.x, c.y);
+  };
+  // Hit the space bar instead of the first letter: far away, so a slip.
+  await tapKey('space');
+  assert.equal(await page.locator('#slips').textContent(), '1');
+  assert.equal(await page.locator('#misses').textContent(), '0');
+  for (const ch of word) await tapKey(id(ch));
+  const st = await page.evaluate(() => window.__trainer.state);
+  assert.equal(st.session.text.split(' ')[1], word, 'word queued for retyping');
+  assert.equal(st.taps[0].slip, 1);
+  assert.equal(st.words.both[word].m, 1);
+  await page.click('[data-tab-btn="map"]');
+  assert.equal(await page.locator('#map circle.tap.miss').count(), 0);
+  assert.match(await page.locator('#map-summary').textContent(), /1 spelling slip/);
+  assert.deepEqual(errors, []);
+  await page.context().close();
+});
