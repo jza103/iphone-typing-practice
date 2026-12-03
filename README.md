@@ -1,1 +1,50 @@
-# iphone-typing-practice
+# Tap Trainer — iPhone typing practice
+
+A mobile web app for practising typing on an iPhone-style keyboard that records
+**exactly where every tap lands**, so you can see whether "I hit the right key
+but it typed the one next to it" is your aim or the keyboard.
+
+Live: https://jza103.github.io/iphone-typing-practice/
+
+## Why a custom keyboard?
+
+Web pages can't see where your finger touches the native iOS keyboard. So the
+app draws its own keyboard, measured from an iPhone 11 dark-mode screenshot
+(414 pt wide: 34.7 pt keys, 6 pt gaps, 45 pt rows, 11 pt row gaps, predictive
+bar and emoji/mic row). Every tap logs its x/y, the key you needed and the key
+that registered.
+
+## Features
+
+- **Practice**: sentences or row drills, live WPM / accuracy / misses. A wrong
+  key doesn't advance, so each tap has a clear intended key.
+- **Show my taps**: a dot flashes exactly where each touch landed — green for a
+  hit, red for a miss with the key you needed outlined.
+- **Tap map**: every tap drawn relative to the key you meant, keys tinted by
+  miss rate, a marker for your average landing point per key, your overall aim
+  bias ("6.9 pt right, 5.0 pt low"), your most common slips, and a per-key
+  table. Tap a key to zoom in on it. Export JSON or clear data.
+
+Keys register on release at the release point and the gaps between keys belong
+to the nearest key, like iOS. iOS additionally resizes hidden hit areas based
+on the word it predicts, which this trainer deliberately doesn't do, so it
+measures your raw aim.
+
+Data stays in your browser's localStorage on that device.
+
+## On your iPhone
+
+Open the live link in Safari, then Share → **Add to Home Screen** for a
+full-screen app with no Safari toolbar.
+
+## Develop
+
+No build step or dependencies: plain HTML, CSS and ES modules.
+
+```sh
+npm start   # serves on http://localhost:8000
+npm test    # node:test unit tests + a Playwright touch test if Playwright is installed
+```
+
+Pushes to `main` run the tests and deploy to GitHub Pages
+(Settings → Pages → Source: **GitHub Actions**).
