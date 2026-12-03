@@ -43,6 +43,17 @@ that registered.
   count, by day or by exercise, for the current hand or all hands. Built from
   the tap log, so existing history is included. Tap a chart for exact values,
   or open the table view.
+- **Keyboard: iOS keyboard** (Practice tab): type the same prompts in a real
+  text box with the phone's own keyboard. There's no tap map (a page can't see
+  touches on the native keyboard), but each keystroke is logged separately
+  (localStorage `typing-trainer.native.v1`) with the iOS Predictive setting you
+  report and whether autocorrect was on in the box. A wrong letter is counted
+  once and doesn't go in; predictions and autocorrect swaps are undone. A
+  wrong letter touching the needed key is an aim miss, anything further a
+  spelling slip. **Progress → Compare both** puts the two keyboards side by
+  side (all-time table, split by iOS settings, most-missed letters, and
+  speed/accuracy/aim-miss charts), so you can see whether iOS's predictive key
+  resizing helps or hurts you.
 - **Typing with: Left thumb / Both / Right thumb**: every tap is tagged with the
   mode you're in, and the tap map, aim offsets and weak spots are kept
   separately per mode, so practice adapts to how you're typing.

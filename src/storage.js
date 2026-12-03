@@ -60,3 +60,34 @@ export function clearWordStats(store = globalThis.localStorage) {
     /* ignore */
   }
 }
+
+// Keystrokes typed with the real iOS keyboard (no positions), kept apart from
+// the app keyboard's taps so the two can be compared.
+const NATIVE_KEY = 'typing-trainer.native.v1';
+
+export function loadNative(store = globalThis.localStorage) {
+  try {
+    const parsed = JSON.parse(store?.getItem(NATIVE_KEY) || '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveNative(taps, store = globalThis.localStorage) {
+  try {
+    const trimmed = taps.length > MAX_TAPS ? taps.slice(taps.length - MAX_TAPS) : taps;
+    store?.setItem(NATIVE_KEY, JSON.stringify(trimmed));
+    return trimmed;
+  } catch {
+    return taps;
+  }
+}
+
+export function clearNative(store = globalThis.localStorage) {
+  try {
+    store?.removeItem(NATIVE_KEY);
+  } catch {
+    /* ignore */
+  }
+}

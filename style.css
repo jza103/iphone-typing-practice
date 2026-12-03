@@ -297,3 +297,35 @@ i.sw.s-main { background: var(--c-main); } i.sw.s-aim { background: var(--c-aim)
 .tile em.good { color: var(--hit); } .tile em.bad { color: var(--miss); }
 .prog-table summary { color: var(--accent); margin: 8px 0; cursor: pointer; }
 #progress-view .tiles .tile b { font-size: 18px; }
+
+/* ---------- iOS keyboard test ---------- */
+:root { --c-ios: #f47230; }
+@media (prefers-color-scheme: dark) { :root { --c-ios: #e76624; } }
+.seg { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); margin: 0 0 10px; }
+.seg span { margin-right: 2px; }
+.seg button {
+  flex: 1; border: 1px solid var(--line); background: var(--surface); color: var(--text);
+  border-radius: 8px; padding: 5px 0; font-size: 13px;
+}
+.seg button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+body[data-keyboard='app'] .ios-only, body[data-keyboard='ios'] .app-only { display: none !important; }
+body[data-keyboard='ios'] .kb-dock { display: none; }
+.native-input {
+  display: block; width: 100%; margin: 4px 0 2px; padding: 10px 12px;
+  font: inherit; font-size: 17px; color: var(--text); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 10px; outline: none;
+}
+.native-input:focus { border-color: var(--accent); }
+#native-note { min-height: 1.4em; margin: 2px 0 6px; }
+
+#progress-view:not([data-view='compare']) .compare-only,
+#progress-view:not([data-view='app']) .not-ios,
+#progress-view[data-view='compare'] .not-compare,
+#progress-view[data-view='compare'] #prog-tiles { display: none; }
+.chart .s-ios { stroke: var(--c-ios); } .chart .pt.s-ios { fill: var(--c-ios); stroke: var(--surface); }
+i.sw.s-ios { background: var(--c-ios); }
+#prog-compare table { width: 100%; border-collapse: collapse; font-size: 13px; }
+#prog-compare th, #prog-compare td { text-align: right; padding: 4px 4px; border-bottom: 1px solid var(--line); }
+#prog-compare th:first-child, #prog-compare td:first-child { text-align: left; }
+#prog-compare td.sub { padding-left: 14px; color: var(--muted); }
+#prog-compare p { margin: 6px 0; }

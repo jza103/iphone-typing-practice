@@ -4,13 +4,14 @@
 export const BACKUP_APP = 'tap-trainer';
 export const BACKUP_VERSION = 1;
 
-export function makeBackup({ taps, words, lastExercise, prefs, build }, now = new Date()) {
+export function makeBackup({ taps, native = [], words, lastExercise, prefs, build }, now = new Date()) {
   return {
     app: BACKUP_APP,
     version: BACKUP_VERSION,
     exportedAt: now.toISOString(),
     build: build ?? null,
     taps,
+    native, // keystrokes from the iOS keyboard test (no positions)
     words,
     lastExercise: lastExercise ?? null,
     prefs: prefs ?? null,
@@ -23,13 +24,14 @@ export function makeBackup({ taps, words, lastExercise, prefs, build }, now = ne
  * it isn't one of ours.
  */
 export function parseBackup(data) {
-  if (Array.isArray(data)) return { taps: data.filter(isTap), words: {}, lastExercise: null, prefs: null };
+  if (Array.isArray(data)) return { taps: data.filter(isTap), native: [], words: {}, lastExercise: null, prefs: null };
   if (!data || typeof data !== 'object' || data.app !== BACKUP_APP) {
     throw new Error('That file isn’t a Tap Trainer backup.');
   }
   if (data.version > BACKUP_VERSION) throw new Error('That backup is from a newer version. Update the app first.');
   return {
     taps: Array.isArray(data.taps) ? data.taps.filter(isTap) : [],
+    native: Array.isArray(data.native) ? data.native.filter(isTap) : [],
     words: data.words && typeof data.words === 'object' ? data.words : {},
     lastExercise: data.lastExercise ?? null,
     prefs: data.prefs ?? null,

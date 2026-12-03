@@ -422,3 +422,61 @@ test('Progress tab charts existing history and filters by hand', { skip: !playwr
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('iOS keyboard test: types in a real text box, logs keystrokes apart, and compares on Progress', { skip: !playwright }, async () => {
+  const { page, errors } = await phonePage();
+  await page.selectOption('#source', 'home row');
+  await page.click('[data-kb-btn="ios"]');
+  assert.equal(await page.locator('.kb-dock').isVisible(), false, 'app keyboard hidden');
+  assert.equal(await page.locator('#native-input').isVisible(), true);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'native-input');
+  await page.selectOption('#ios-autocorrect', '0');
+  assert.equal(await page.getAttribute('#native-input', 'autocorrect'), 'off');
+
+  const text = await page.evaluate(() => window.__trainer.state.session.text);
+  // First letter wrong (a neighbor), then everything right.
+  const wrong = { a: 's', s: 'a', d: 'f', f: 'd', g: 'h', h: 'g', j: 'k', k: 'j', l: 'k', ' ': 'b' }[text[0]];
+  await page.keyboard.type(wrong);
+  assert.equal(await page.inputValue('#native-input'), '', 'a wrong letter does not go in');
+  await page.keyboard.type(text);
+  assert.equal(await page.locator('#done-banner').isVisible(), true);
+  assert.equal(await page.inputValue('#native-input'), text[0].toUpperCase() + text.slice(1));
+
+  const st = await page.evaluate(() => ({
+    native: window.__trainer.state.native,
+    taps: window.__trainer.state.taps.length,
+    stored: JSON.parse(localStorage.getItem('typing-trainer.native.v1')).length,
+  }));
+  assert.equal(st.taps, 0, 'nothing added to the app keyboard tap log');
+  assert.equal(st.native.length, text.length + 1);
+  assert.equal(st.stored, st.native.length);
+  assert.equal(st.native[0].registered, wrong === ' ' ? 'space' : wrong);
+  assert.equal(st.native[0].slip, 0);
+  assert.equal(st.native[0].ac, 0);
+  assert.equal(st.native[0].kb, 'ios');
+  assert.equal(await page.textContent('#misses'), '1');
+
+  // A pasted word (like a prediction or autocorrect) is undone and not counted.
+  await page.keyboard.press('Enter');
+  const before = await page.evaluate(() => window.__trainer.state.native.length);
+  await page.locator('#native-input').fill('hello');
+  assert.equal(await page.inputValue('#native-input'), '');
+  assert.equal(await page.evaluate(() => window.__trainer.state.native.length), before);
+  assert.match(await page.textContent('#native-note'), /type each letter/);
+
+  await page.click('[data-tab-btn="progress"]');
+  await page.selectOption('#prog-kb', 'ios');
+  assert.equal(await page.locator('#chart-acc circle.pt').count(), 1);
+  assert.equal(await page.locator('#chart-offset').isVisible(), false, 'no aim chart without positions');
+  await page.selectOption('#prog-kb', 'compare');
+  assert.match(await page.textContent('#prog-compare'), /iOS keyboard/);
+  assert.match(await page.textContent('#prog-compare'), /Predictive on, autocorrect off/);
+  assert.equal(await page.locator('#chart-acc .s-ios.pt').count(), 1);
+
+  // Switching back brings the app keyboard back.
+  await page.click('[data-tab-btn="practice"]');
+  await page.click('[data-kb-btn="app"]');
+  assert.equal(await page.locator('.kb-dock').isVisible(), true);
+  assert.deepEqual(errors, []);
+  await page.context().close();
+});

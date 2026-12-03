@@ -55,6 +55,7 @@ export function lineChart(box, { labels, series, format = (v) => v.toFixed(0), y
     svg.append(t);
   }
   // Lines and points.
+  const endLabels = [];
   for (const s of series) {
     const pts = s.values.map((v, i) => (v == null ? null : [x(i), y(v)]));
     let d = '';
@@ -71,13 +72,23 @@ export function lineChart(box, { labels, series, format = (v) => v.toFixed(0), y
     for (const p of pts) if (p) svg.append(el('circle', { cx: p[0], cy: p[1], r: n > 30 ? 2.5 : 4 }, `pt ${s.cls}`));
     // Direct end label when there are several series.
     if (series.length > 1) {
-      const last = pts.map((p, i) => [p, i]).filter(([p]) => p).pop();
-      if (last) {
-        const t = el('text', { x: last[0][0] + 7, y: last[0][1] + 4 }, 'endlab');
-        t.textContent = s.name;
-        svg.append(t);
-      }
+      const last = pts.filter((p) => p).pop();
+      if (last) endLabels.push({ x: last[0] + 7, y: last[1] + 4, name: s.name });
     }
+  }
+  // Keep end labels from overlapping when the lines finish close together.
+  endLabels.sort((p, q) => p.y - q.y);
+  for (let i = 1; i < endLabels.length; i++) {
+    const gap = endLabels[i].y - endLabels[i - 1].y;
+    if (gap < 12) {
+      endLabels[i - 1].y -= (12 - gap) / 2;
+      endLabels[i].y += (12 - gap) / 2;
+    }
+  }
+  for (const l of endLabels) {
+    const t = el('text', { x: l.x, y: l.y }, 'endlab');
+    t.textContent = l.name;
+    svg.append(t);
   }
   // Hover / tap readout.
   const cross = el('line', { y1: pad.t, y2: H - pad.b }, 'cross');
