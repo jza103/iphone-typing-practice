@@ -38,6 +38,11 @@ that registered.
   exercise (a run of prompts in one mode and hand). After a letter drill it
   shows only the drilled letters. "See tap map" at the end of a prompt opens
   this view.
+- **Progress**: charts of speed (WPM), accuracy, aim misses vs spelling
+  slips per 100 letters, average distance from key center, and weak-letter
+  count, by day or by exercise, for the current hand or all hands. Built from
+  the tap log, so existing history is included. Tap a chart for exact values,
+  or open the table view.
 - **Typing with: Left thumb / Both / Right thumb**: every tap is tagged with the
   mode you're in, and the tap map, aim offsets and weak spots are kept
   separately per mode, so practice adapts to how you're typing.

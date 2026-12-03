@@ -23,6 +23,7 @@
       <nav class="tabs" role="tablist">
         <button role="tab" data-tab-btn="practice" aria-selected="true">Practice</button>
         <button role="tab" data-tab-btn="weak" aria-selected="false">Weak spots</button>
+        <button role="tab" data-tab-btn="progress" aria-selected="false">Progress</button>
         <button role="tab" data-tab-btn="map" aria-selected="false">Tap map</button>
       </nav>
       <div class="hands" role="group" aria-label="Typing with">
@@ -112,6 +113,42 @@
         <thead><tr><th>Word</th><th>Recent misses</th><th>Last tries</th><th></th></tr></thead>
         <tbody></tbody>
       </table>
+    </section>
+
+    <section id="progress-view" class="view">
+      <div class="map-controls">
+        <select id="prog-by" aria-label="Group by">
+          <option value="day">By day</option>
+          <option value="session">By exercise</option>
+        </select>
+        <select id="prog-hand" aria-label="Which hand">
+          <option value="current">This hand</option>
+          <option value="all">All hands</option>
+        </select>
+      </div>
+      <p id="prog-scope" class="fine scope"></p>
+      <div id="prog-empty" class="empty" hidden>
+        Not enough history yet. Each point needs at least 10 letters typed; keep practicing and check back.
+      </div>
+      <div id="prog-body">
+        <div id="prog-tiles" class="tiles"></div>
+        <div class="chart-card"><h3>Speed <span>words per minute</span></h3><div class="chart-box" id="chart-wpm"></div></div>
+        <div class="chart-card"><h3>Accuracy <span>% of letters right first time</span></h3><div class="chart-box" id="chart-acc"></div></div>
+        <div class="chart-card">
+          <h3>Misses per 100 letters</h3>
+          <p class="legend"><i class="sw s-aim"></i> aim misses &nbsp; <i class="sw s-slip"></i> spelling slips</p>
+          <div class="chart-box" id="chart-miss"></div>
+        </div>
+        <div class="chart-card"><h3>Aim <span>average distance from key center, pt (lower is better)</span></h3><div class="chart-box" id="chart-offset"></div></div>
+        <div class="chart-card"><h3>Weak letters <span>count at the end of each point</span></h3><div class="chart-box" id="chart-weak"></div></div>
+        <details class="prog-table">
+          <summary>Show as a table</summary>
+          <table class="list">
+            <thead><tr><th>When</th><th>WPM</th><th>Acc</th><th>Aim / slips</th><th>Aim pt</th><th>Weak</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </details>
+      </div>
     </section>
 
     <section id="map-view" class="view">

@@ -9,6 +9,10 @@
   --miss: #e5383b;
   --slip: #f2a10c;
   --missmean: #bf5af2;
+  /* Chart series, checked with the dataviz palette validator for each mode. */
+  --c-main: #0a84ff;
+  --c-aim: #d63031;
+  --c-slip: #c98a00;
   --mean: #0a84ff;
   --kb-bg: #d1d4d9;
   --kb-edge: #c3c6cc;
@@ -71,6 +75,8 @@ button, select { font: inherit; }
 body[data-tab='practice'] #practice { display: block; }
 body[data-tab='map'] #map-view { display: block; }
 body[data-tab='weak'] #weak-view { display: block; }
+body[data-tab='progress'] #progress-view { display: block; }
+body[data-tab='progress'] .kb-dock { display: none; }
 body[data-tab='weak'] .kb-dock { display: none; }
 body[data-tab='map'] .kb-dock { display: none; }
 
@@ -257,3 +263,37 @@ td .n { color: var(--muted); font-weight: 400; font-size: 12px; }
 }
 .update-banner[hidden] { display: none; }
 .build-line { text-align: center; }
+
+@media (prefers-color-scheme: dark) {
+  :root { --c-aim: #e5383b; --c-slip: #d98a0a; }
+}
+.chart-card { background: var(--surface); border-radius: 12px; padding: 10px 12px 6px; margin: 10px 0; }
+.chart-card h3 { font-size: 15px; margin: 0 0 4px; }
+.chart-card h3 span { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 4px; }
+.chart-card .legend { margin: 0 0 4px; }
+.chart-box { position: relative; }
+.chart { display: block; max-width: 100%; height: auto; touch-action: pan-y; }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .ylab { fill: var(--muted); font-size: 10px; text-anchor: end; }
+.chart .xlab { fill: var(--muted); font-size: 10px; text-anchor: middle; }
+.chart .xlab.start { text-anchor: start; }
+.chart .xlab.end { text-anchor: end; }
+.chart .endlab { fill: var(--text); font-size: 11px; }
+.chart .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .pt { stroke: var(--surface); stroke-width: 2; }
+.chart .cross { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 2 2; }
+.chart .s-main { stroke: var(--c-main); } .chart .pt.s-main { fill: var(--c-main); }
+.chart .s-aim { stroke: var(--c-aim); } .chart .pt.s-aim { fill: var(--c-aim); }
+.chart .s-slip { stroke: var(--c-slip); } .chart .pt.s-slip { fill: var(--c-slip); }
+.chart .pt { stroke: var(--surface); }
+i.sw { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; margin-right: 4px; }
+i.sw.s-main { background: var(--c-main); } i.sw.s-aim { background: var(--c-aim); } i.sw.s-slip { background: var(--c-slip); }
+.chart-tip {
+  position: absolute; top: 0; transform: translateX(-50%); pointer-events: none;
+  background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px;
+  padding: 4px 8px; font-size: 12px; white-space: nowrap; box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+}
+.tile em { font-style: normal; font-size: 11px; margin-top: 2px; }
+.tile em.good { color: var(--hit); } .tile em.bad { color: var(--miss); }
+.prog-table summary { color: var(--accent); margin: 8px 0; cursor: pointer; }
+#progress-view .tiles .tile b { font-size: 18px; }

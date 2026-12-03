@@ -1,5 +1,7 @@
 import { Keyboard } from './keyboard.js';
 import { BUILD, describeBuild, isNewer } from './build.js';
+import { progressSeries, trend } from './progress.js';
+import { lineChart } from './charts.js';
 import { makeBackup, parseBackup, mergeTaps, mergeWords, backupFilename } from './backup.js';
 import { keyById, center, classifyMiss, isSlipTap } from './layout.js';
 import { Session } from './session.js';
@@ -373,6 +375,72 @@ function renderMap() {
 
 const label = keyLabel;
 
+// ---------- progress ----------
+
+function pointLabel(p, by) {
+  const d = new Date(p.start);
+  return by === 'day'
+    ? d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+    : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+
+function trendTile(value, label, t, { unit = '', better = 'up', digits = 0 } = {}) {
+  let delta = '';
+  if (t && Math.abs(t.change) >= 10 ** -digits) {
+    const good = better === 'up' ? t.change > 0 : t.change < 0;
+    delta = `<em class="${good ? 'good' : 'bad'}">${t.change > 0 ? '▲' : '▼'} ${Math.abs(t.change).toFixed(digits)}${unit} since first</em>`;
+  }
+  return `<div class="tile"><b>${value}</b><span>${label}</span>${delta}</div>`;
+}
+
+function renderProgress() {
+  const by = $('#prog-by').value;
+  const allHands = $('#prog-hand').value === 'all';
+  const taps = allHands ? state.taps : handTaps({ withSlips: true });
+  const series = progressSeries(taps, { by });
+  $('#prog-scope').innerHTML = allHands ? 'All hands combined.' : `Typing with <b>${HAND_NAMES[prefs.hand]}</b>.`;
+  $('#prog-empty').hidden = series.length > 0;
+  $('#prog-body').hidden = series.length === 0;
+  if (!series.length) return;
+
+  const last = series[series.length - 1];
+  const fmt = (v, d = 0) => (v == null ? '–' : v.toFixed(d));
+  $('#prog-tiles').innerHTML = [
+    trendTile(fmt(last.wpm), 'WPM, latest', trend(series, 'wpm')),
+    trendTile(`${fmt(last.accuracy)}%`, 'accuracy, latest', trend(series, 'accuracy'), { unit: ' pts' }),
+    trendTile(fmt(last.offset, 1), 'pt from center', trend(series, 'offset'), { better: 'down', digits: 1 }),
+    trendTile(String(last.weakLetters), 'weak letters now', trend(series, 'weakLetters'), { better: 'down' }),
+  ].join('');
+
+  const labels = series.map((p) => pointLabel(p, by));
+  const one = (field, cls = 's-main') => [{ name: '', cls, values: series.map((p) => p[field]) }];
+  lineChart($('#chart-wpm'), { labels, series: one('wpm') });
+  lineChart($('#chart-acc'), { labels, series: one('accuracy'), format: (v) => `${v.toFixed(0)}%`, yMin: Math.max(0, Math.floor((Math.min(...series.map((p) => p.accuracy)) - 5) / 10) * 10), yMax: 100 });
+  lineChart($('#chart-miss'), {
+    labels,
+    series: [
+      { name: 'aim', cls: 's-aim', values: series.map((p) => p.aimPer100) },
+      { name: 'spelling', cls: 's-slip', values: series.map((p) => p.slipsPer100) },
+    ],
+    format: (v) => v.toFixed(1),
+  });
+  lineChart($('#chart-offset'), { labels, series: one('offset'), format: (v) => v.toFixed(0) });
+  const weakMax = Math.max(2, Math.ceil(Math.max(...series.map((p) => p.weakLetters)) / 2) * 2);
+  lineChart($('#chart-weak'), { labels, series: one('weakLetters'), yMax: weakMax });
+
+  $('#progress-view .prog-table tbody').innerHTML = series
+    .slice()
+    .reverse()
+    .map(
+      (p) => `<tr><td>${pointLabel(p, by)}</td><td>${fmt(p.wpm)}</td><td>${fmt(p.accuracy)}%</td>
+        <td>${p.aimMisses} / ${p.slips}</td><td>${fmt(p.offset, 1)}</td><td>${p.weakLetters}</td></tr>`,
+    )
+    .join('');
+}
+
+$('#prog-by').addEventListener('change', renderProgress);
+$('#prog-hand').addEventListener('change', renderProgress);
+
 // ---------- weak spots ----------
 
 const countMisses = (h) => [...h].filter((c) => c === '1').length;
@@ -430,6 +498,7 @@ function showTab(name) {
   for (const el of document.querySelectorAll('.hand-name')) el.textContent = HAND_NAMES[prefs.hand];
   if (name === 'map') renderMap();
   if (name === 'weak') renderWeak();
+  if (name === 'progress') renderProgress();
 }
 
 for (const b of document.querySelectorAll('[data-tab-btn]')) b.addEventListener('click', () => showTab(b.dataset.tabBtn));
