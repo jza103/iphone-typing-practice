@@ -347,3 +347,37 @@ test('shows the build and offers an update when a newer build is deployed', { sk
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('back up to a file and restore it into an empty app', { skip: !playwright }, async () => {
+  const ctx = await browser.newContext({ ...playwright.devices['iPhone 11'], acceptDownloads: true });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e));
+  await page.goto(base);
+  await page.waitForSelector('.key');
+  for (let i = 0; i < 5; i++) {
+    const ch = await page.evaluate(() => window.__trainer.state.session.expected);
+    const c = await keyCenter(page, ch === ' ' ? 'space' : ch);
+    await page.touchscreen.tap(c.x, c.y);
+  }
+  await page.click('[data-tab-btn="map"]');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('#export')]);
+  assert.match(download.suggestedFilename(), /^tap-trainer-backup-\d{4}-\d\d-\d\d\.json$/);
+  const path = await download.path();
+
+  // Wipe, then restore from the file.
+  await page.click('#clear');
+  await page.click('#clear');
+  assert.equal(await page.evaluate(() => window.__trainer.state.taps.length), 0);
+  await page.setInputFiles('#import-file', path);
+  await page.locator('#backup-status', { hasText: 'Restored 5 taps' }).waitFor();
+  assert.equal(await page.evaluate(() => window.__trainer.state.taps.length), 5);
+  // Restoring again adds nothing.
+  await page.setInputFiles('#import-file', path);
+  await page.locator('#backup-status', { hasText: 'Nothing new' }).waitFor();
+  await page.reload();
+  await page.waitForSelector('.key');
+  assert.equal(await page.evaluate(() => window.__trainer.state.taps.length), 5);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
