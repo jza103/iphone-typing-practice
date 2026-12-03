@@ -68,6 +68,8 @@ button, select { font: inherit; }
 .view { display: none; padding: 8px 16px 16px; max-width: 520px; width: 100%; margin: 0 auto; flex: 1; }
 body[data-tab='practice'] #practice { display: block; }
 body[data-tab='map'] #map-view { display: block; }
+body[data-tab='weak'] #weak-view { display: block; }
+body[data-tab='weak'] .kb-dock { display: none; }
 body[data-tab='map'] .kb-dock { display: none; }
 
 .controls, .map-controls { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
@@ -80,8 +82,8 @@ select {
 button.link { margin-left: auto; background: none; border: 0; color: var(--accent); padding: 6px 0; }
 
 .prompt {
-  background: var(--surface); border-radius: 12px; padding: 14px 16px;
-  font: 22px/1.5 ui-monospace, 'SF Mono', Menlo, monospace;
+  background: var(--surface); border-radius: 12px; padding: 10px 14px;
+  font: 21px/1.45 ui-monospace, 'SF Mono', Menlo, monospace;
   letter-spacing: 0.02em; white-space: pre-wrap; min-height: 3.2em;
 }
 .prompt span.done { color: var(--muted); }
@@ -93,12 +95,12 @@ button.link { margin-left: auto; background: none; border: 0; color: var(--accen
 .prompt.shake { animation: shake 0.18s; }
 @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 
-.stats { display: flex; gap: 8px; margin: 12px 0; }
+.stats { display: flex; gap: 8px; margin: 8px 0; }
 .stats div, .tile {
   flex: 1; background: var(--surface); border-radius: 12px; padding: 8px 10px;
   display: flex; flex-direction: column;
 }
-.stats b, .tile b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.stats b, .tile b { font-size: 18px; font-variant-numeric: tabular-nums; }
 .stats span, .tile span { font-size: 12px; color: var(--muted); }
 
 .done-banner { background: var(--surface); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
@@ -199,4 +201,35 @@ button.link { margin-left: auto; background: none; border: 0; color: var(--accen
 #key-table tr.sel { background: color-mix(in srgb, var(--accent) 15%, transparent); }
 #key-table tbody tr { cursor: pointer; }
 
-#source { flex: 1; max-width: 240px; }
+#source, #repeat { flex: 1; min-width: 0; }
+.controls { margin-bottom: 8px; }
+.controls.toggles { gap: 14px; }
+
+.source-note { color: var(--muted); font-size: 13px; margin: 6px 2px 0; min-height: 1em; }
+#weak-view h2 { font-size: 15px; margin: 18px 0 6px; }
+#weak-view .row button:disabled { opacity: 0.4; }
+table.list { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--surface); border-radius: 12px; overflow: hidden; }
+table.list th, table.list td { padding: 8px; text-align: left; border-bottom: 1px solid var(--line); }
+table.list th { font-size: 12px; color: var(--muted); font-weight: 600; }
+table.list td.k { font-family: ui-monospace, Menlo, monospace; font-weight: 700; }
+table.list td.bad { color: var(--miss); font-weight: 600; }
+table.list td.go { color: var(--accent); text-align: right; white-space: nowrap; }
+table.list tbody tr[data-letter], table.list tbody tr[data-word] { cursor: pointer; }
+table.list tr:not(.weak)[data-letter] td.k { font-weight: 400; color: var(--muted); }
+table.list .emptycell { color: var(--muted); }
+.hist { display: inline-flex; gap: 2px; }
+.hist i { width: 7px; height: 7px; border-radius: 50%; }
+.hist i.c { background: var(--hit); }
+.hist i.m { background: var(--miss); }
+
+.hands { display: flex; align-items: center; gap: 6px; max-width: 420px; margin: 6px auto 0; font-size: 13px; color: var(--muted); }
+.hands span { margin-right: 2px; }
+.hands button {
+  flex: 1; border: 1px solid var(--line); background: var(--surface); color: var(--text);
+  border-radius: 999px; padding: 4px 0; font-size: 13px;
+}
+.hands button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.scope { margin: 0 0 8px; }
+/* Compact stats row on the practice screen so everything fits above the keyboard. */
+.stats div { flex-direction: row; align-items: baseline; gap: 5px; padding: 5px 10px; }
+.stats b { font-size: 16px; }

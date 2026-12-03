@@ -22,6 +22,18 @@ that registered.
   aren't logged to the tap map, since you were aiming at the next letter).
 - **Retype misses** (off, 1×, 2×, 3×, 5×): finish a word with a miss in it and
   that many copies are added right after it. A miss inside a copy adds one more.
+- **Weak spots**: tracks the letters and words you miss. Anything missed more
+  than 10% of the time in your recent tries (last 10 for a word, last 40
+  first-try taps for a letter) is "weak": Sentences picks sentences containing
+  weak spots more often and sometimes tacks a few weak words on the end, until
+  you type them cleanly enough that they drop off. The Weak spots tab lists
+  them, and you can practise just your weak words, just your weak letters, or
+  tap one to practise only that.
+- **Typing with: Left thumb / Both / Right thumb**: every tap is tagged with the
+  mode you're in, and the tap map, aim offsets and weak spots are kept
+  separately per mode, so practice adapts to how you're typing.
+- **Prediction bar** toggle: the bar above the keys is part of this app's
+  keyboard (mimicking iOS QuickType); turn it off and the keys move up.
 - **Show my taps**: a dot flashes exactly where each touch landed — green for a
   hit, red for a miss with the key you needed outlined.
 - **Tap map**: every tap drawn relative to the key you meant, keys tinted by

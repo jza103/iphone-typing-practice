@@ -153,3 +153,52 @@ test('retype mode adds missed words back into the prompt', { skip: !playwright }
   assert.deepEqual(errors, []);
   await page.context().close();
 });
+
+test('weak spots, hand modes and the prediction bar toggle', { skip: !playwright }, async () => {
+  const { page, errors } = await phonePage();
+  const id = (ch) => (ch === ' ' ? 'space' : ch);
+  const tapKey = async (k) => {
+    const c = await keyCenter(page, k);
+    await page.touchscreen.tap(c.x, c.y);
+  };
+
+  // Left thumb: miss the first letter of the first word, then finish the word.
+  await page.click('[data-hand="left"]');
+  const text = await page.evaluate(() => window.__trainer.state.session.text);
+  const word = text.split(' ')[0];
+  await tapKey('delete');
+  for (const ch of word) await tapKey(id(ch));
+  await tapKey('space');
+  const st = await page.evaluate(() => window.__trainer.state);
+  assert.ok(st.taps.every((t) => t.h === 'left'));
+  assert.equal(st.words.left[word].m, 1);
+
+  // Weak spots page lists it for the left thumb only.
+  await page.click('[data-tab-btn="weak"]');
+  assert.equal(await page.locator(`#words-table tr[data-word="${word}"]`).count(), 1);
+  assert.match(await page.locator('#weak-view .hand-name').textContent(), /left/);
+  await page.click('[data-hand="right"]');
+  assert.equal(await page.locator(`#words-table tr[data-word="${word}"]`).count(), 0);
+  await page.click('[data-hand="left"]');
+
+  // Tapping it starts practice of just that word.
+  await page.click(`#words-table tr[data-word="${word}"]`);
+  assert.equal(await page.evaluate(() => document.body.dataset.tab), 'practice');
+  const drill = await page.evaluate(() => window.__trainer.state.session.text);
+  assert.ok(drill.split(' ').every((w) => w === word));
+  assert.equal(await page.inputValue('#source'), 'target');
+
+  // Prediction bar off: no bar key, keyboard is shorter; setting persists.
+  const before = await page.$eval('#keyboard', (el) => el.offsetHeight);
+  await page.uncheck('#predict-bar');
+  assert.equal(await page.locator('.key[data-id="suggest"]').count(), 0);
+  assert.ok((await page.$eval('#keyboard', (el) => el.offsetHeight)) < before);
+  await page.reload();
+  await page.waitForSelector('.key');
+  assert.equal(await page.locator('.key[data-id="suggest"]').count(), 0);
+  assert.deepEqual(errors, []);
+  assert.equal(await page.getAttribute('[data-hand="left"]', 'aria-pressed'), 'true');
+
+  assert.deepEqual(errors, []);
+  await page.context().close();
+});

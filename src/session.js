@@ -15,8 +15,9 @@
 import { wpm, accuracy } from './stats.js';
 
 export class Session {
-  constructor(text, { now = () => Date.now(), repeatMisses = 0 } = {}) {
+  constructor(text, { now = () => Date.now(), repeatMisses = 0, onWord = null } = {}) {
     this.text = text;
+    this.onWord = onWord; // (word, missed) => void, called as each word is finished
     this.now = now;
     this.repeatMisses = repeatMisses;
     this.pos = 0;
@@ -54,7 +55,7 @@ export class Session {
     const ok = ch === intended;
     if (ok) {
       this.pos += 1;
-      this.maybeRepeatWord();
+      this.wordFinished();
       if (this.done) this.endedAt = this.now();
     } else {
       this.errorsAt.add(this.pos);
@@ -62,16 +63,16 @@ export class Session {
     return { ok, intended, firstTry };
   }
 
-  /** Called after each advance: if we just finished a missed word, queue retypes. */
-  maybeRepeatWord() {
-    if (!this.repeatMisses) return;
+  /** Called after each advance: report a finished word and queue retypes if it was missed. */
+  wordFinished() {
     const end = this.pos;
     const atWordEnd = this.text[end - 1] !== ' ' && (end === this.text.length || this.text[end] === ' ');
     if (!atWordEnd) return;
     const start = this.text.lastIndexOf(' ', end - 1) + 1;
     let missed = false;
     for (let i = start; i < end; i++) if (this.errorsAt.has(i)) missed = true;
-    if (!missed) return;
+    this.onWord?.(this.text.slice(start, end), missed);
+    if (!missed || !this.repeatMisses) return;
 
     const word = this.text.slice(start, end);
     const isRepeat = this.repeats.some(([a, b]) => a === start && b === end);

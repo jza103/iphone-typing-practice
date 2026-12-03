@@ -15,6 +15,7 @@ export const METRICS = {
   gapX: 6, // between keys in a row
   gapY: 11, // between rows
   barH: 52, // predictive bar, top of keyboard to top of Q row
+  noBarTop: 10, // top of keyboard to top of Q row with the prediction bar hidden (approximate)
   keyH: 45,
   modW: 47, // shift and delete
   bottomH: 80, // area under the space bar holding the emoji and mic buttons
@@ -28,8 +29,9 @@ export const METRICS = {
  * Each key: { id, label, char, x, y, w, h, kind } where (x, y) is the top-left
  * corner relative to the keyboard's top-left corner.
  */
-export function computeLayout(width) {
-  const { sideMargin, gapX, gapY, barH, keyH, modW, bottomH, iconY, iconHit } = METRICS;
+export function computeLayout(width, { bar = true } = {}) {
+  const { sideMargin, gapX, gapY, keyH, modW, bottomH, iconY, iconHit } = METRICS;
+  const barH = bar ? METRICS.barH : METRICS.noBarTop;
   const keyW = (width - 2 * sideMargin - 9 * gapX) / 10;
   const pitch = keyW + gapX;
   const keys = [];
@@ -37,7 +39,7 @@ export function computeLayout(width) {
   const half = gapY / 2;
 
   // Predictive bar. Touches that land here pick a suggestion on iOS, not a key.
-  keys.push({ id: 'suggest', label: '', char: null, kind: 'bar', x: 0, y: 0, w: width, h: barH - half });
+  if (bar) keys.push({ id: 'suggest', label: '', char: null, kind: 'bar', x: 0, y: 0, w: width, h: barH - half });
 
   // Row 1: ten letters edge to edge.
   ROWS[0].forEach((c, i) => keys.push(letter(c, sideMargin + i * pitch, rowY(0), keyW, keyH)));
@@ -65,7 +67,7 @@ export function computeLayout(width) {
   keys.push({ id: 'emoji', label: '', char: null, kind: 'icon', x: 45 - iconHit / 2, y: iy, w: iconHit, h: iconHit });
   keys.push({ id: 'mic', label: '', char: null, kind: 'icon', x: width - 45.5 - iconHit / 2, y: iy, w: iconHit, h: iconHit });
 
-  return { width, height: y4 + keyH + bottomH, keyW, keys };
+  return { width, height: y4 + keyH + bottomH, keyW, keys, bar };
 }
 
 function letter(c, x, y, w, h) {

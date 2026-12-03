@@ -84,3 +84,10 @@ test('scales to other widths', () => {
   assert.ok(keyById(small, 'q').w < keyById(big, 'q').w);
   assert.equal(small.height, big.height);
 });
+
+test('hiding the prediction bar drops its hit area and moves the keys up', () => {
+  const off = computeLayout(414, { bar: false });
+  assert.equal(keyById(off, 'suggest'), null);
+  assert.ok(keyById(off, 'q').y < keyById(L, 'q').y);
+  assert.equal(hitTest(off, 30, 2).id, 'q');
+});

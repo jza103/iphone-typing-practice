@@ -45,8 +45,8 @@ export class Keyboard {
     root.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
-  render(width) {
-    this.layout = computeLayout(width);
+  render(width, opts = {}) {
+    this.layout = computeLayout(width, opts);
     const { height, keys } = this.layout;
     this.root.style.width = `${width}px`;
     this.root.style.height = `${height}px`;
