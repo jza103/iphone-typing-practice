@@ -48,7 +48,7 @@ that registered.
 - **Tap map**: every tap drawn relative to the key you meant, keys tinted by
   miss rate, a marker for your average landing point per key, your overall aim
   bias ("6.9 pt right, 5.0 pt low"), your most common slips, and a per-key
-  table. Tap a key to zoom in on it. Export JSON or clear data.
+  table. Tap a key to zoom in on it. Back up, restore or clear data.
 
 Keys register on release at the release point and the gaps between keys belong
 to the nearest key, like iOS. iOS additionally resizes hidden hit areas based
@@ -61,6 +61,20 @@ Data stays in your browser's localStorage on that device.
 
 Open the live link in Safari, then Share → **Add to Home Screen** for a
 full-screen app with no Safari toolbar.
+
+### Updates and your data
+
+The app shows its build ("Build 14 · a1b2c3d · Dec 3, 5:21 AM") at the bottom
+of Practice and Tap map. When a newer build is deployed, a blue "New version
+available" banner appears (checked on launch, whenever you switch back to the
+app, and every 5 minutes); tap it to reload. Updates never touch your data.
+
+All history (taps, word stats, settings) lives in the browser's localStorage
+on the phone. A Home Screen app has its own storage, separate from Safari's.
+Nothing is uploaded. **Back up** on the Tap map saves everything to one JSON
+file (on iPhone via the share sheet, e.g. Save to Files) and **Restore** merges
+a backup back in without duplicating anything. Removing the
+Home Screen icon deletes that storage.
 
 ## Develop
 

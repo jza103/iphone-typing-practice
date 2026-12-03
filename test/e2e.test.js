@@ -315,3 +315,69 @@ test('tap map draws a misses-only average when Misses only is on', { skip: !play
   assert.deepEqual(errors, []);
   await page.context().close();
 });
+
+test('shows the build and offers an update when a newer build is deployed', { skip: !playwright }, async () => {
+  const ctx = await browser.newContext({ ...playwright.devices['iPhone 11'] });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e));
+  let remote = { sha: 'aaa1111', run: 5, date: '2026-12-03T05:00:00Z' };
+  await page.route('**/src/build.js', async (route) => {
+    const res = await route.fetch();
+    const body = (await res.text()).replace("sha: 'dev', run: 0, date: ''", "sha: 'aaa1111', run: 5, date: '2026-12-03T05:00:00Z'");
+    await route.fulfill({ response: res, body });
+  });
+  await page.route('**/version.json*', (route) => route.fulfill({ json: remote }));
+  await page.goto(base);
+  await page.waitForSelector('.key');
+  assert.match(await page.locator('#practice .build-info').textContent(), /^Build 5 · aaa1111/);
+  await page.waitForTimeout(200);
+  assert.equal(await page.locator('#update-banner').isVisible(), false, 'same build: no banner');
+
+  // Log a tap, then a new build appears; coming back to the app shows the banner.
+  const c = await keyCenter(page, 'q');
+  await page.touchscreen.tap(c.x, c.y);
+  remote = { sha: 'bbb2222', run: 6, date: '2026-12-03T06:00:00Z' };
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await page.locator('#update-banner').waitFor({ state: 'visible' });
+  assert.match(await page.locator('#update-what').textContent(), /Build 6 · bbb2222/);
+  await Promise.all([page.waitForEvent('load'), page.click('#update-banner')]);
+  await page.waitForSelector('.key');
+  assert.equal(await page.evaluate(() => window.__trainer.state.taps.length), 1, 'data survives the update');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('back up to a file and restore it into an empty app', { skip: !playwright }, async () => {
+  const ctx = await browser.newContext({ ...playwright.devices['iPhone 11'], acceptDownloads: true });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e));
+  await page.goto(base);
+  await page.waitForSelector('.key');
+  for (let i = 0; i < 5; i++) {
+    const ch = await page.evaluate(() => window.__trainer.state.session.expected);
+    const c = await keyCenter(page, ch === ' ' ? 'space' : ch);
+    await page.touchscreen.tap(c.x, c.y);
+  }
+  await page.click('[data-tab-btn="map"]');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('#export')]);
+  assert.match(download.suggestedFilename(), /^tap-trainer-backup-\d{4}-\d\d-\d\d\.json$/);
+  const path = await download.path();
+
+  // Wipe, then restore from the file.
+  await page.click('#clear');
+  await page.click('#clear');
+  assert.equal(await page.evaluate(() => window.__trainer.state.taps.length), 0);
+  await page.setInputFiles('#import-file', path);
+  await page.locator('#backup-status', { hasText: 'Restored 5 taps' }).waitFor();
+  assert.equal(await page.evaluate(() => window.__trainer.state.taps.length), 5);
+  // Restoring again adds nothing.
+  await page.setInputFiles('#import-file', path);
+  await page.locator('#backup-status', { hasText: 'Nothing new' }).waitFor();
+  await page.reload();
+  await page.waitForSelector('.key');
+  assert.equal(await page.evaluate(() => window.__trainer.state.taps.length), 5);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

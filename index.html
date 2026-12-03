@@ -16,6 +16,9 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body data-tab="practice">
+    <button id="update-banner" class="update-banner" hidden>
+      New version available (<span id="update-what"></span>). <b>Tap to update</b>, your data stays.
+    </button>
     <header class="top">
       <nav class="tabs" role="tablist">
         <button role="tab" data-tab-btn="practice" aria-selected="true">Practice</button>
@@ -82,6 +85,7 @@
         landed cleanly more than a key away, so you meant to hit that letter. The word still counts as missed and gets
         retyped, but it doesn't count against your aim or the tap map.
       </p>
+      <p class="fine build-line">Running <span class="build-info"></span></p>
     </main>
 
     <section id="weak-view" class="view">
@@ -138,11 +142,19 @@
       </table>
 
       <div class="row end">
-        <button id="export" class="secondary">Export JSON</button>
+        <button id="export" class="secondary">Back up</button>
+        <button id="import" class="secondary">Restore</button>
         <button id="clear" class="danger">Clear data</button>
+        <input type="file" id="import-file" accept="application/json,.json" hidden />
       </div>
+      <p id="backup-status" class="fine" aria-live="polite"></p>
       <p class="fine">
-        Taps are stored only on this device. This keyboard uses fixed key sizes; the real iOS keyboard also quietly
+        <b>Back up</b> saves all your taps, word history and last exercise to one file (on iPhone, pick
+        <i>Save to Files</i>). <b>Restore</b> merges a backup in: nothing already here is lost or duplicated.
+      </p>
+      <p class="fine build-line">Running <span class="build-info"></span></p>
+      <p class="fine">
+        Your taps and word history are stored only on this phone, in this app's local storage (the Home Screen app keeps its own copy, separate from Safari). Nothing is uploaded; use Back up above to keep a copy. This keyboard uses fixed key sizes; the real iOS keyboard also quietly
         enlarges the keys it predicts you'll type next, so treat this as a measure of your raw aim.
       </p>
     </section>

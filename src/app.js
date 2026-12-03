@@ -1,4 +1,6 @@
 import { Keyboard } from './keyboard.js';
+import { BUILD, describeBuild, isNewer } from './build.js';
+import { makeBackup, parseBackup, mergeTaps, mergeWords, backupFilename } from './backup.js';
 import { keyById, center, classifyMiss, isSlipTap } from './layout.js';
 import { Session } from './session.js';
 import { PROMPTS, WORDS, DRILLS } from './prompts.js';
@@ -502,13 +504,62 @@ $('#key-table tbody').addEventListener('click', (e) => {
   renderMap();
   $('#map').scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
-$('#export').addEventListener('click', () => {
-  const blob = new Blob([JSON.stringify(state.taps, null, 1)], { type: 'application/json' });
+// ---------- backup ----------
+
+function backupStatus(msg) {
+  $('#backup-status').textContent = msg;
+}
+
+$('#export').addEventListener('click', async () => {
+  const backup = makeBackup({ taps: state.taps, words: state.words, lastExercise: state.lastExercise, prefs, build: BUILD });
+  const name = backupFilename();
+  const text = JSON.stringify(backup);
+  const file = new File([text], name, { type: 'application/json' });
+  // On iPhone this opens the share sheet: "Save to Files", AirDrop, Mail...
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: 'Tap Trainer backup' });
+      backupStatus(`Backed up ${state.taps.length} taps.`);
+      return;
+    } catch (e) {
+      if (e?.name === 'AbortError') return backupStatus('Backup cancelled.');
+      /* fall through to a download */
+    }
+  }
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `taps-${new Date().toISOString().slice(0, 10)}.json`;
+  a.href = URL.createObjectURL(file);
+  a.download = name;
+  document.body.append(a);
   a.click();
+  a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  backupStatus(`Downloaded ${name} (${state.taps.length} taps).`);
+});
+
+$('#import').addEventListener('click', () => $('#import-file').click());
+$('#import-file').addEventListener('change', async (e) => {
+  const f = e.target.files?.[0];
+  e.target.value = '';
+  if (!f) return;
+  try {
+    const data = parseBackup(JSON.parse(await f.text()));
+    const merged = mergeTaps(state.taps, data.taps);
+    state.taps = saveTaps(merged.taps);
+    state.words = mergeWords(state.words, data.words);
+    saveWordStats(state.words);
+    if (!state.lastExercise && data.lastExercise) {
+      state.lastExercise = data.lastExercise;
+      saveLastExercise(state.lastExercise);
+    }
+    backupStatus(
+      merged.added
+        ? `Restored ${merged.added} tap${merged.added === 1 ? '' : 's'} and word history from ${f.name}. Anything already here was kept.`
+        : `Nothing new in ${f.name}: everything in it is already here.`,
+    );
+    renderMap();
+  } catch (err) {
+    backupStatus(err instanceof SyntaxError ? 'That file isn’t valid JSON.' : err.message);
+  }
 });
 $('#clear').addEventListener('click', () => {
   const btn = $('#clear');
@@ -549,9 +600,52 @@ showTab('practice');
 setHand(['left', 'right', 'both'].includes(prefs.hand) ? prefs.hand : 'both');
 if (!state.session) nextPrompt();
 
+// ---------- updates ----------
+// A Home Screen app on iOS is usually resumed rather than reloaded, so it can
+// keep running an old build for days. Check version.json (never cached) on
+// launch, whenever the app comes back to the foreground, and every few
+// minutes, and offer a reload when a newer build is deployed. Reloading keeps
+// all your data: it lives in localStorage, which updates don't touch.
+
+for (const el of document.querySelectorAll('.build-info')) el.textContent = describeBuild();
+
+let swReg = null;
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
+  navigator.serviceWorker
+    .register('./sw.js', { updateViaCache: 'none' })
+    .then((r) => (swReg = r))
+    .catch(() => {});
 }
+
+async function checkForUpdate() {
+  if (BUILD.sha === 'dev') return;
+  try {
+    const res = await fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) return;
+    const remote = await res.json();
+    if (isNewer(remote)) {
+      $('#update-banner').hidden = false;
+      $('#update-what').textContent = describeBuild(remote);
+    }
+  } catch {
+    /* offline */
+  }
+  swReg?.update().catch(() => {});
+}
+
+$('#update-banner').addEventListener('click', () => {
+  $('#update-banner').textContent = 'Updating…';
+  location.reload();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') checkForUpdate();
+});
+window.addEventListener('pageshow', checkForUpdate);
+setInterval(checkForUpdate, 5 * 60 * 1000);
+checkForUpdate();
+
+// Ask iOS to treat our storage as persistent so it isn't evicted.
+navigator.storage?.persist?.().catch(() => {});
 
 // Exposed for debugging in the console.
 window.__trainer = { state, keyById, WORD_WINDOW };
