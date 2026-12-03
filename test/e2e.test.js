@@ -63,19 +63,26 @@ test('typing the prompt with touch taps advances and logs every tap', { skip: !p
   const { page, errors } = await phonePage();
   const text = await page.evaluate(() => window.__trainer.state.session.text);
 
-  // First tap: aim at the right key but land well to the right -> neighbour registers.
+  // First tap: aim at the right key but land well off to one side (towards the
+  // middle of the keyboard, so it stays on screen) -> a neighbour registers.
   const first = text[0] === ' ' ? 'space' : text[0];
   const c = await keyCenter(page, first);
-  await page.touchscreen.tap(c.x + c.w * 0.75 + 3, c.y);
+  const side = c.x < 207 ? 1 : -1;
+  await page.touchscreen.tap(c.x + side * (c.w * 0.75 + 3), c.y);
   let st = await page.evaluate(() => ({ pos: window.__trainer.state.session.pos, taps: window.__trainer.state.taps }));
   assert.equal(st.pos, 0, 'miss should not advance');
   assert.equal(st.taps.length, 1);
   assert.equal(st.taps[0].intended, first);
   assert.notEqual(st.taps[0].registered, first);
-  assert.ok(st.taps[0].dx > c.w * 0.5, `dx ${st.taps[0].dx}`);
+  assert.ok(Math.abs(st.taps[0].dx) > c.w * 0.5, `dx ${st.taps[0].dx}`);
   assert.equal(await page.locator('#misses').textContent(), '1');
 
-  // Then type the whole prompt correctly.
+  // Taps while stuck don't add more misses or get logged; then type the whole prompt.
+  const next = await keyCenter(page, text[1] === ' ' ? 'space' : text[1]);
+  await page.touchscreen.tap(next.x, next.y);
+  assert.equal(await page.locator('#misses').textContent(), '1');
+  assert.equal(await page.evaluate(() => window.__trainer.state.taps.length), 1);
+
   for (const ch of text) {
     const k = await keyCenter(page, ch === ' ' ? 'space' : ch);
     await page.touchscreen.tap(k.x, k.y);
@@ -119,5 +126,30 @@ test('rollover: a second finger landing commits the first key', { skip: !playwri
   await touch('touchEnd', [{ x: b.x, y: b.y, id: 2 }]);
   await touch('touchEnd', []);
   assert.equal(await page.evaluate(() => window.__trainer.state.session.pos), 2);
+  await page.context().close();
+});
+
+test('retype mode adds missed words back into the prompt', { skip: !playwright }, async () => {
+  const { page, errors } = await phonePage();
+  await page.selectOption('#repeat', '2');
+  await page.click('#skip'); // fresh prompt with the setting applied
+  const text = await page.evaluate(() => window.__trainer.state.session.text);
+  const firstWord = text.split(' ')[0];
+  const id = (ch) => (ch === ' ' ? 'space' : ch);
+  // Miss once with the delete key, then type the first word correctly.
+  const del = await keyCenter(page, 'delete');
+  await page.touchscreen.tap(del.x, del.y);
+  for (const ch of firstWord) {
+    const k = await keyCenter(page, id(ch));
+    await page.touchscreen.tap(k.x, k.y);
+  }
+  const now = await page.evaluate(() => window.__trainer.state.session.text);
+  assert.equal(now, [firstWord, firstWord, firstWord, ...text.split(' ').slice(1)].join(' '));
+  assert.ok((await page.locator('#prompt span.rep').count()) === firstWord.length * 2);
+  // Setting persists across reloads.
+  await page.reload();
+  await page.waitForSelector('.key');
+  assert.equal(await page.inputValue('#repeat'), '2');
+  assert.deepEqual(errors, []);
   await page.context().close();
 });

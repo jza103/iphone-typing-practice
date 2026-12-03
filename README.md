@@ -17,7 +17,11 @@ that registered.
 ## Features
 
 - **Practice**: sentences or row drills, live WPM / accuracy / misses. A wrong
-  key doesn't advance, so each tap has a clear intended key.
+  key doesn't advance, so each tap has a clear intended key. Accuracy counts
+  each letter once: taps made while stuck on a letter don't count again (and
+  aren't logged to the tap map, since you were aiming at the next letter).
+- **Retype misses** (off, 1×, 2×, 3×, 5×): finish a word with a miss in it and
+  that many copies are added right after it. A miss inside a copy adds one more.
 - **Show my taps**: a dot flashes exactly where each touch landed — green for a
   hit, red for a miss with the key you needed outlined.
 - **Tap map**: every tap drawn relative to the key you meant, keys tinted by

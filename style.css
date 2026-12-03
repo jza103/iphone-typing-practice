@@ -88,6 +88,8 @@ button.link { margin-left: auto; background: none; border: 0; color: var(--accen
 .prompt span.err { color: var(--miss); }
 .prompt span.cur { background: color-mix(in srgb, var(--accent) 22%, transparent); border-bottom: 2px solid var(--accent); }
 .prompt span.cur.err { background: color-mix(in srgb, var(--miss) 22%, transparent); border-bottom-color: var(--miss); }
+.prompt span.rep, .rep-sample { text-decoration: underline dotted var(--accent) 2px; text-underline-offset: 5px; }
+.prompt span.rep.sp { text-decoration: none; }
 .prompt.shake { animation: shake 0.18s; }
 @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 
@@ -196,3 +198,5 @@ button.link { margin-left: auto; background: none; border: 0; color: var(--accen
 #key-table td.bad { color: var(--miss); font-weight: 600; }
 #key-table tr.sel { background: color-mix(in srgb, var(--accent) 15%, transparent); }
 #key-table tbody tr { cursor: pointer; }
+
+#source { flex: 1; max-width: 240px; }

@@ -18,7 +18,7 @@ const state = {
   range: 'all',
 };
 
-let prefs = { showTaps: true };
+let prefs = { showTaps: true, repeatMisses: 0 };
 try {
   prefs = { ...prefs, ...JSON.parse(localStorage.getItem('typing-trainer.prefs') || '{}') };
 } catch {
@@ -56,8 +56,11 @@ function handleTap({ key, x, y, downX, downY, layout }) {
   const result = s.input(registered);
   if (!result) return;
 
+  // While stuck on a letter, wrong taps are usually you carrying on with the
+  // word, not aiming at this key, so they'd pollute the tap map. Keep the
+  // first attempt and the tap that finally hits it.
   const c = center(intendedKey);
-  state.taps.push({
+  if (result.firstTry || result.ok) state.taps.push({
     t: Date.now(),
     s: state.sessionId,
     intended: intendedKey.id,
@@ -101,7 +104,7 @@ function pickText() {
 }
 
 function nextPrompt() {
-  state.session = new Session(pickText());
+  state.session = new Session(pickText(), { repeatMisses: prefs.repeatMisses });
   renderPrompt();
 }
 
@@ -114,6 +117,7 @@ function renderPrompt() {
     if (i < s.pos) span.className = s.errorsAt.has(i) ? 'done err' : 'done';
     else if (i === s.pos) span.className = s.errorsAt.has(i) ? 'cur err' : 'cur';
     if (ch === ' ') span.classList.add('sp');
+    if (s.isRepeat(i)) span.classList.add('rep');
     frag.append(span);
   });
   $('#prompt').replaceChildren(frag);
@@ -207,6 +211,14 @@ $('#show-taps').checked = prefs.showTaps;
 $('#show-taps').addEventListener('change', (e) => {
   prefs.showTaps = kb.showTaps = e.target.checked;
   savePrefs();
+});
+
+$('#repeat').value = String(prefs.repeatMisses);
+$('#repeat').addEventListener('change', (e) => {
+  prefs.repeatMisses = Number(e.target.value);
+  savePrefs();
+  // Apply to the prompt in progress without losing your place.
+  state.session.repeatMisses = prefs.repeatMisses;
 });
 
 $('#source').addEventListener('change', (e) => {

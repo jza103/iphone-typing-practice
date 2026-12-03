@@ -3,19 +3,28 @@
 // "Stop on error" style: a wrong key is recorded as a miss and the cursor
 // stays put until the right key is hit. That keeps the intended key of every
 // tap unambiguous, which is what the tap debugger needs.
+//
+// Accuracy is per letter, not per tap: only the first wrong tap at a position
+// counts. Extra taps while stuck (usually you carrying on with the next
+// letters of the word) don't lower it again.
+//
+// With `repeatMisses: n`, finishing a word that had a miss inserts n more
+// copies of it right after, to retype. Missing a letter in one of those copies
+// adds one more copy, so you always end with n clean repeats.
 
 import { wpm, accuracy } from './stats.js';
 
 export class Session {
-  constructor(text, now = () => Date.now()) {
+  constructor(text, { now = () => Date.now(), repeatMisses = 0 } = {}) {
     this.text = text;
     this.now = now;
+    this.repeatMisses = repeatMisses;
     this.pos = 0;
     this.taps = 0;
-    this.correct = 0;
     this.startedAt = null;
     this.endedAt = null;
-    this.errorsAt = new Set();
+    this.errorsAt = new Set(); // positions where the first tap was wrong
+    this.repeats = []; // [start, end) ranges of inserted retype words
   }
 
   get expected() {
@@ -26,24 +35,59 @@ export class Session {
     return this.pos >= this.text.length;
   }
 
+  /** True when the current letter already has a miss (you're stuck on it). */
+  get stuck() {
+    return this.errorsAt.has(this.pos);
+  }
+
   /**
-   * Feed one registered character. Returns { ok, intended }.
+   * Feed one registered character. Returns { ok, intended, firstTry }, where
+   * firstTry is false for taps made while already stuck on this letter.
    * Returns null (and ignores the input) once the session is finished.
    */
   input(ch) {
     if (this.done) return null;
     if (this.startedAt === null) this.startedAt = this.now();
     const intended = this.expected;
+    const firstTry = !this.stuck;
     this.taps += 1;
     const ok = ch === intended;
     if (ok) {
-      this.correct += 1;
       this.pos += 1;
+      this.maybeRepeatWord();
       if (this.done) this.endedAt = this.now();
     } else {
       this.errorsAt.add(this.pos);
     }
-    return { ok, intended };
+    return { ok, intended, firstTry };
+  }
+
+  /** Called after each advance: if we just finished a missed word, queue retypes. */
+  maybeRepeatWord() {
+    if (!this.repeatMisses) return;
+    const end = this.pos;
+    const atWordEnd = this.text[end - 1] !== ' ' && (end === this.text.length || this.text[end] === ' ');
+    if (!atWordEnd) return;
+    const start = this.text.lastIndexOf(' ', end - 1) + 1;
+    let missed = false;
+    for (let i = start; i < end; i++) if (this.errorsAt.has(i)) missed = true;
+    if (!missed) return;
+
+    const word = this.text.slice(start, end);
+    const isRepeat = this.repeats.some(([a, b]) => a === start && b === end);
+    const copies = isRepeat ? 1 : this.repeatMisses;
+    const insert = ` ${word}`.repeat(copies);
+    this.text = this.text.slice(0, end) + insert + this.text.slice(end);
+    this.repeats = this.repeats.map(([a, b]) => (a >= end ? [a + insert.length, b + insert.length] : [a, b]));
+    for (let i = 0; i < copies; i++) {
+      const a = end + 1 + i * (word.length + 1);
+      this.repeats.push([a, a + word.length]);
+    }
+  }
+
+  /** Whether position i is inside an inserted retype word. */
+  isRepeat(i) {
+    return this.repeats.some(([a, b]) => i >= a && i < b);
   }
 
   elapsedMs() {
@@ -52,11 +96,14 @@ export class Session {
   }
 
   stats() {
+    // Letters attempted: everything typed, plus the current one if it's been missed.
+    const attempted = this.pos + (this.stuck ? 1 : 0);
+    const misses = this.errorsAt.size;
     return {
       wpm: wpm(this.pos, this.elapsedMs()),
-      accuracy: accuracy(this.correct, this.taps),
+      accuracy: accuracy(attempted - misses, attempted),
       taps: this.taps,
-      misses: this.taps - this.correct,
+      misses,
     };
   }
 }
