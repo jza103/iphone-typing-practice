@@ -21,7 +21,7 @@ function mean(values) {
  * Summarise logged taps per intended key.
  *
  * Each tap looks like { intended, registered, dx, dy, keyW, keyH } where
- * dx/dy are the offset (px) of the touch from the centre of the intended key.
+ * dx/dy are the offset (px) of the touch from the center of the intended key.
  *
  * Returns a Map keyed by intended key id:
  *   { key, count, misses, missRate, meanDx, meanDy, confusions: [[id, n], ...] }
@@ -66,13 +66,13 @@ export function overallBias(taps) {
 
 /**
  * Plain-English description of an offset, e.g. "3.2 pt right, 4.0 pt low".
- * Offsets under `threshold` points in a direction are treated as centred.
+ * Offsets under `threshold` points in a direction are treated as centered.
  */
 export function describeOffset(dx, dy, threshold = 1) {
   const parts = [];
   if (Math.abs(dx) >= threshold) parts.push(`${Math.abs(dx).toFixed(1)} pt ${dx > 0 ? 'right' : 'left'}`);
   if (Math.abs(dy) >= threshold) parts.push(`${Math.abs(dy).toFixed(1)} pt ${dy > 0 ? 'low' : 'high'}`);
-  return parts.length ? parts.join(', ') : 'centred';
+  return parts.length ? parts.join(', ') : 'centered';
 }
 
 /** Most frequent intended → registered mistakes across all taps. */

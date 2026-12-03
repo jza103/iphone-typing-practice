@@ -191,7 +191,7 @@ button.link { margin-left: auto; background: none; border: 0; color: var(--accen
 .tap.miss { fill: var(--miss); fill-opacity: 0.85; }
 .map-dots, .map-bias { pointer-events: none; }
 .bias-line { stroke: var(--mean); stroke-width: 2; }
-.bias-centre { fill: var(--mean); }
+.bias-center { fill: var(--mean); }
 .bias-mean { fill: var(--surface); stroke: var(--mean); stroke-width: 2; }
 .legend .sw { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; }
 .sw.hit { background: var(--hit); } .sw.miss { background: var(--miss); }

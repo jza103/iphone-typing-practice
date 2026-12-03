@@ -79,7 +79,7 @@ test('single word prompt', () => {
   assert.equal(singleWordPrompt('vex', 3), 'vex vex vex');
 });
 
-test('adaptive pick favours sentences with weak words', () => {
+test('adaptive pick favors sentences with weak words', () => {
   const prompts = ['the cat sat', 'a quick fox'];
   const weakW = [{ word: 'quick', rate: 1 }];
   let quick = 0;

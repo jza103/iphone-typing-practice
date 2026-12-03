@@ -107,13 +107,13 @@ export function lettersPrompt(letters, bank, length = 10, rnd = Math.random, rat
   return noAdjacentDupes(weightedSample(pool, weight, length, rnd), rnd).join(' ');
 }
 
-/** Practise a single word: it, `times` times. */
+/** Practice a single word: it, `times` times. */
 export function singleWordPrompt(word, times = 6) {
   return Array(times).fill(word).join(' ');
 }
 
 /**
- * Choose a sentence, favouring ones that contain your weak words and letters.
+ * Choose a sentence, favoring ones that contain your weak words and letters.
  * Each weak word in a sentence adds a lot of weight; each weak letter a bit.
  */
 export function pickAdaptive(prompts, weakW, weakL, exclude, rnd = Math.random) {

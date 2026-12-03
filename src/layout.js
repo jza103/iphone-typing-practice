@@ -19,7 +19,7 @@ export const METRICS = {
   keyH: 45,
   modW: 47, // shift and delete
   bottomH: 80, // area under the space bar holding the emoji and mic buttons
-  iconY: 40, // centre of emoji / mic, measured from the top of that area
+  iconY: 40, // center of emoji / mic, measured from the top of that area
   iconHit: 44, // emoji / mic hit box size
   radius: 8, // key corner radius
 };
@@ -101,7 +101,7 @@ export function hitTest(layout, x, y) {
 }
 
 /**
- * Was a wrong tap an aim miss (finger slipped onto a neighbour) or a spelling
+ * Was a wrong tap an aim miss (finger slipped onto a neighbor) or a spelling
  * slip (you meant to hit that other key)? If the touch landed within one key
  * width of the key you needed, it was close enough to be aim; if it landed
  * further away, e.g. on "m" when the word needed "o", you were aiming

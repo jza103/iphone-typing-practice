@@ -74,7 +74,7 @@ export class Keyboard {
     this.setSuggestions(this.suggestions ?? ['', '', '']);
   }
 
-  /** Shift on shows capitals and a filled arrow, like iOS auto-capitalisation. */
+  /** Shift on shows capitals and a filled arrow, like iOS auto-capitalization. */
   setShift(on) {
     this.shift = on;
     this.root.classList.toggle('shifted', on);

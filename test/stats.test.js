@@ -44,7 +44,7 @@ test('overallBias averages every tap', () => {
 test('describeOffset', () => {
   assert.equal(describeOffset(3.21, 4), '3.2 pt right, 4.0 pt low');
   assert.equal(describeOffset(-2, -1.5), '2.0 pt left, 1.5 pt high');
-  assert.equal(describeOffset(0.3, -0.2), 'centred');
+  assert.equal(describeOffset(0.3, -0.2), 'centered');
 });
 
 test('topConfusions', () => {

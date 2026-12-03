@@ -14,14 +14,21 @@ const $ = (sel) => document.querySelector(sel);
 const state = {
   taps: loadTaps(),
   words: loadWordStats(),
-  target: null, // { type: 'word' | 'letter', value } when practising one item
+  target: null, // { type: 'word' | 'letter', value } when practicing one item
   session: null,
   sessionId: Date.now(),
   source: 'sentences',
   focus: null,
   missesOnly: false,
   range: 'all',
+  exercise: null, // the exercise in progress
+  lastExercise: null, // the most recent exercise with taps (persisted)
 };
+try {
+  state.lastExercise = JSON.parse(localStorage.getItem('typing-trainer.exercise.v1') || 'null');
+} catch {
+  /* private mode etc. */
+}
 
 let prefs = { showTaps: true, repeatMisses: 0, predictBar: true, hand: 'both' };
 try {
@@ -99,9 +106,14 @@ function handleTap({ key, x, y, downX, downY, layout }) {
     keyH: round(intendedKey.h),
     f: result.firstTry ? 1 : 0,
     h: prefs.hand,
+    e: state.exercise.id,
     ...(slip ? { slip: 1 } : {}),
   });
   state.taps = saveTaps(state.taps);
+  if (state.lastExercise?.id !== state.exercise.id || state.exercise.letters) {
+    state.lastExercise = { ...state.exercise };
+    saveLastExercise(state.lastExercise);
+  }
 
   kb.flashTap({ x, y, downX, downY, ok: result.ok, slip, intendedKey });
   if (!result.ok) {
@@ -142,17 +154,18 @@ function pickText() {
       return [sentences(), weakW.length || weakL.length ? 'Sentences lean towards your weak spots.' : ''];
     case 'weak-words':
       if (!weakW.length) return [sentences(), 'No weak words right now, so here’s a sentence.'];
-      return [weakWordsPrompt(weakW, 10), `Practising your ${weakW.length} weak word${weakW.length === 1 ? '' : 's'}.`];
+      return [weakWordsPrompt(weakW, 10), `Practicing your ${weakW.length} weak word${weakW.length === 1 ? '' : 's'}.`];
     case 'weak-letters':
       if (!weakL.length) return [sentences(), 'No weak letters right now, so here’s a sentence.'];
       return [
         lettersPrompt(weakL.map((l) => l.letter), WORDS, 10, Math.random, letterRates(weakL)),
         `Words heavy on ${weakL.map((l) => l.letter.toUpperCase()).join(', ')}.`,
+        weakL.map((l) => l.letter),
       ];
     case 'target': {
       const t = state.target;
-      if (t.type === 'word') return [singleWordPrompt(t.value, 6), `Practising only “${t.value}”.`];
-      return [lettersPrompt([t.value], WORDS, 8), `Practising only the letter ${t.value.toUpperCase()}.`];
+      if (t.type === 'word') return [singleWordPrompt(t.value, 6), `Practicing only “${t.value}”.`];
+      return [lettersPrompt([t.value], WORDS, 8), `Practicing only the letter ${t.value.toUpperCase()}.`, [t.value]];
     }
     default:
       return [DRILLS[state.source], ''];
@@ -164,14 +177,43 @@ function onWord(word, missed) {
   saveWordStats(state.words);
 }
 
+// ---------- exercises ----------
+// An exercise is a run of prompts with the same source and hand. Every tap is
+// tagged with its exercise id (e), so the tap map can show just the last one.
+// For letter drills it also remembers which letters were being drilled.
+
+const EXERCISE_KEY = 'typing-trainer.exercise.v1';
+
+function saveLastExercise(ex) {
+  try {
+    localStorage.setItem(EXERCISE_KEY, JSON.stringify(ex));
+  } catch {
+    /* ignore */
+  }
+}
+
+function exerciseLabel() {
+  if (state.source === 'target') {
+    const t = state.target;
+    return t.type === 'word' ? `“${t.value}”` : `letter ${t.value.toUpperCase()}`;
+  }
+  return $(`#source option[value="${state.source}"]`)?.textContent ?? state.source;
+}
+
+function startExercise() {
+  state.exercise = { id: Date.now(), label: exerciseLabel(), letters: null, hand: prefs.hand };
+}
+
 function nextPrompt() {
-  const [text, note] = pickText();
+  if (!state.exercise) startExercise();
+  const [text, note, letters] = pickText();
+  if (letters) state.exercise.letters = [...new Set([...(state.exercise.letters || []), ...letters])].sort();
   state.session = new Session(text, { repeatMisses: prefs.repeatMisses, onWord });
   $('#source-note').textContent = note;
   renderPrompt();
 }
 
-function practiseTarget(type, value) {
+function practiceTarget(type, value) {
   state.target = { type, value };
   const opt = $('#source option[value="target"]');
   opt.hidden = false;
@@ -181,6 +223,7 @@ function practiseTarget(type, value) {
 
 function setSource(value) {
   state.source = value;
+  startExercise();
   $('#source').value = value;
   showTab('practice');
   nextPrompt();
@@ -216,7 +259,18 @@ function renderPrompt() {
 
 // ---------- tap map ----------
 
+// The letters to limit the map to, when showing a letter-drill exercise.
+function exerciseLetters() {
+  return state.range === 'exercise' && state.lastExercise?.letters ? new Set(state.lastExercise.letters) : null;
+}
+
 function filteredTaps() {
+  if (state.range === 'exercise') {
+    const ex = state.lastExercise;
+    if (!ex) return [];
+    const only = exerciseLetters();
+    return state.taps.filter((t) => t.e === ex.id && !t.slip && (!only || only.has(t.intended)));
+  }
   const taps = handTaps();
   if (state.range === 'session') return taps.filter((t) => t.s === state.sessionId);
   if (state.range === 'last200') return taps.slice(-200);
@@ -229,6 +283,7 @@ function renderMap() {
     bar: prefs.predictBar,
     width: Math.min(document.documentElement.clientWidth - 16, 430),
     focus: state.focus,
+    only: exerciseLetters(),
     missesOnly: state.missesOnly,
     onKey: (id) => {
       state.focus = state.focus === id ? null : id;
@@ -241,13 +296,26 @@ function renderMap() {
   const bias = overallBias(letterTaps);
   const conf = topConfusions(letterTaps, 5);
 
-  const slipCount = handTaps({ withSlips: true }).filter((t) => t.slip).length;
+  const ex = state.lastExercise;
+  const slipCount =
+    state.range === 'exercise'
+      ? state.taps.filter((t) => ex && t.e === ex.id && t.slip).length
+      : handTaps({ withSlips: true }).filter((t) => t.slip).length;
+  const handName = (h) => HAND_NAMES[h || 'both'];
+  $('#map-scope').innerHTML =
+    state.range === 'exercise'
+      ? ex
+        ? `Last exercise: <b>${ex.label}</b> with ${handName(ex.hand)}${
+            ex.letters ? `, showing only ${ex.letters.map((l) => l.toUpperCase()).join(', ')}` : ''
+          }.`
+        : 'No exercise logged yet.'
+      : `Taps made with <b>${handName(prefs.hand)}</b>.`;
   $('#map-summary').innerHTML = letterTaps.length
     ? `
       <div class="tiles">
         <div class="tile"><b>${letterTaps.length}</b><span>taps</span></div>
         <div class="tile"><b>${Math.round(accuracy(correct, letterTaps.length))}%</b><span>hit intended key</span></div>
-        <div class="tile"><b>${describeOffset(bias.meanDx, bias.meanDy)}</b><span>average aim vs key centre</span></div>
+        <div class="tile"><b>${describeOffset(bias.meanDx, bias.meanDy)}</b><span>average aim vs key center</span></div>
       </div>
       ${
         conf.length
@@ -302,8 +370,8 @@ function renderWeak() {
       <div class="tile"><b>${weakL.length}</b><span>weak letters</span></div>
       <div class="tile"><b>${weakW.length}</b><span>weak words</span></div>
     </div>`;
-  $('#practise-weak-words').disabled = !weakW.length;
-  $('#practise-weak-letters').disabled = !weakL.length;
+  $('#practice-weak-words').disabled = !weakW.length;
+  $('#practice-weak-letters').disabled = !weakL.length;
 
   $('#letters-table tbody').innerHTML = allLetters.length
     ? allLetters
@@ -313,7 +381,7 @@ function renderWeak() {
           <td class="k">${l.letter.toUpperCase()}</td>
           <td class="${weakSet.has(l.letter) ? 'bad' : ''}">${Math.round(l.rate * 100)}%</td>
           <td>${l.tries}</td>
-          <td class="go">Practise ›</td></tr>`,
+          <td class="go">Practice ›</td></tr>`,
         )
         .join('')
     : '<tr><td colspan="4" class="emptycell">Type a few prompts first.</td></tr>';
@@ -325,7 +393,7 @@ function renderWeak() {
           <td class="k">${w.word}</td>
           <td class="bad">${Math.round(w.rate * 100)}%</td>
           <td>${historyDots(w.history)}</td>
-          <td class="go">Practise ›</td></tr>`,
+          <td class="go">Practice ›</td></tr>`,
         )
         .join('')
     : '<tr><td colspan="4" class="emptycell">No weak words. Nice.</td></tr>';
@@ -360,8 +428,10 @@ $('#repeat').addEventListener('change', (e) => {
 $('#source').addEventListener('change', (e) => setSource(e.target.value));
 
 function setHand(hand) {
+  const changed = prefs.hand !== hand;
   prefs.hand = hand;
   savePrefs();
+  if (changed) startExercise();
   for (const b of document.querySelectorAll('[data-hand]')) b.setAttribute('aria-pressed', String(b.dataset.hand === hand));
   showTab(document.body.dataset.tab);
   // Weak spots differ per hand, so pick fresh text unless you're mid-prompt.
@@ -378,19 +448,23 @@ $('#predict-bar').addEventListener('change', (e) => {
   renderPrompt();
 });
 
-$('#practise-weak-words').addEventListener('click', () => setSource('weak-words'));
-$('#practise-weak-letters').addEventListener('click', () => setSource('weak-letters'));
+$('#practice-weak-words').addEventListener('click', () => setSource('weak-words'));
+$('#practice-weak-letters').addEventListener('click', () => setSource('weak-letters'));
 $('#letters-table tbody').addEventListener('click', (e) => {
   const tr = e.target.closest('tr[data-letter]');
-  if (tr) practiseTarget('letter', tr.dataset.letter);
+  if (tr) practiceTarget('letter', tr.dataset.letter);
 });
 $('#words-table tbody').addEventListener('click', (e) => {
   const tr = e.target.closest('tr[data-word]');
-  if (tr) practiseTarget('word', tr.dataset.word);
+  if (tr) practiceTarget('word', tr.dataset.word);
 });
 $('#skip').addEventListener('click', nextPrompt);
 $('#next').addEventListener('click', nextPrompt);
-$('#to-map').addEventListener('click', () => showTab('map'));
+$('#to-map').addEventListener('click', () => {
+  state.range = 'exercise';
+  $('#range').value = 'exercise';
+  showTab('map');
+});
 
 $('#misses-only').addEventListener('change', (e) => {
   state.missesOnly = e.target.checked;
