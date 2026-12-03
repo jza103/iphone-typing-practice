@@ -39,7 +39,7 @@
           <option value="top row">Drill: top row</option>
           <option value="home row">Drill: home row</option>
           <option value="bottom row">Drill: bottom row</option>
-          <option value="neighbours">Drill: neighbours</option>
+          <option value="neighbors">Drill: neighbors</option>
         </select>
         <select id="repeat" aria-label="Retype missed words">
           <option value="0">Retype: off</option>
@@ -88,13 +88,13 @@
       <p class="fine scope">Stats for typing with <b class="hand-name"></b>. Switch above to see the others.</p>
       <div id="weak-summary"></div>
       <div class="row">
-        <button id="practise-weak-letters">Practise weak letters</button>
-        <button id="practise-weak-words">Practise weak words</button>
+        <button id="practice-weak-letters">Practice weak letters</button>
+        <button id="practice-weak-words">Practice weak words</button>
       </div>
       <p class="fine">
         Anything you miss more than 10% of the time in your recent tries (last 10 for a word, last 40 for a
         letter) stays here and shows up more often in Sentences. Type it cleanly and it drops off. Tap a row to
-        practise just that one.
+        practice just that one.
       </p>
 
       <h2>Letters</h2>
@@ -111,11 +111,12 @@
     </section>
 
     <section id="map-view" class="view">
-      <p class="fine scope">Taps made with <b class="hand-name"></b>.</p>
+      <p id="map-scope" class="fine scope"></p>
       <div id="map-summary"></div>
       <div class="map-controls">
         <select id="range" aria-label="Which taps">
           <option value="all">All taps</option>
+          <option value="exercise">Last exercise</option>
           <option value="last200">Last 200 taps</option>
           <option value="session">This visit only</option>
         </select>
@@ -124,7 +125,7 @@
       <div class="map-wrap"><svg id="map" role="img" aria-label="Tap map"></svg></div>
       <p class="legend">
         <span class="sw hit"></span> hit &nbsp; <span class="sw miss"></span> miss &nbsp;
-        <span class="sw mean"></span> your average landing point (line from key centre).
+        <span class="sw mean"></span> your average landing point (line from key center).
         Dots are drawn relative to the key you <i>meant</i> to hit. <span id="focus-label"></span>
       </p>
 

@@ -64,7 +64,7 @@ test('typing the prompt with touch taps advances and logs every tap', { skip: !p
   const text = await page.evaluate(() => window.__trainer.state.session.text);
 
   // First tap: aim at the right key but land well off to one side (towards the
-  // middle of the keyboard, so it stays on screen) -> a neighbour registers.
+  // middle of the keyboard, so it stays on screen) -> a neighbor registers.
   const first = text[0] === ' ' ? 'space' : text[0];
   const c = await keyCenter(page, first);
   const side = c.x < 207 ? 1 : -1;
@@ -226,6 +226,49 @@ test('a far-off wrong key is a spelling slip: word missed, aim stats untouched',
   await page.click('[data-tab-btn="map"]');
   assert.equal(await page.locator('#map circle.tap.miss').count(), 0);
   assert.match(await page.locator('#map-summary').textContent(), /1 spelling slip/);
+  assert.deepEqual(errors, []);
+  await page.context().close();
+});
+
+test('tap map "Last exercise" shows only that exercise, limited to the drilled letter', { skip: !playwright }, async () => {
+  const { page, errors } = await phonePage();
+  const id = (ch) => (ch === ' ' ? 'space' : ch);
+  const tapKey = async (k) => {
+    const c = await keyCenter(page, k);
+    await page.touchscreen.tap(c.x, c.y);
+  };
+  const typeAhead = async (n) => {
+    for (let i = 0; i < n; i++) {
+      const ch = await page.evaluate(() => window.__trainer.state.session.expected);
+      await tapKey(id(ch));
+    }
+  };
+  // Some sentence typing first (a different exercise).
+  await typeAhead(6);
+  const first = await page.evaluate(() => window.__trainer.state.taps[0].intended);
+
+  // Drill one letter from the Weak spots list.
+  await page.click('[data-tab-btn="weak"]');
+  await page.click(`#letters-table tr[data-letter="${first}"]`);
+  await typeAhead(10);
+  const st = await page.evaluate(() => window.__trainer.state);
+  const exTaps = st.taps.filter((t) => t.e === st.lastExercise.id);
+  assert.equal(exTaps.length, 10);
+  assert.deepEqual(st.lastExercise.letters, [first]);
+  const expectDots = exTaps.filter((t) => t.intended === first).length;
+
+  await page.click('[data-tab-btn="map"]');
+  await page.selectOption('#range', 'exercise');
+  assert.equal(await page.locator('#map circle.tap').count(), expectDots);
+  assert.match(await page.locator('#map-scope').textContent(), new RegExp(`showing only ${first.toUpperCase()}`));
+  assert.equal(await page.locator('#map .map-key:not(.dim)').count(), 1);
+
+  // Survives a reload.
+  await page.reload();
+  await page.waitForSelector('.key');
+  await page.click('[data-tab-btn="map"]');
+  await page.selectOption('#range', 'exercise');
+  assert.equal(await page.locator('#map circle.tap').count(), expectDots);
   assert.deepEqual(errors, []);
   await page.context().close();
 });

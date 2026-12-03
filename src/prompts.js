@@ -23,12 +23,12 @@ export const PROMPTS = [
   'every keystroke here is logged for the tap map',
 ];
 
-// Drills that hammer frequently confused neighbours.
+// Drills that hammer frequently confused neighbors.
 export const DRILLS = {
   'top row': 'were quiet type pity pour wipe tire your rope quote',
   'home row': 'add salad flask glass dash half shall jag lash fads',
   'bottom row': 'zinc vex cab bomb mix numb calm van box comb',
-  'neighbours': 'nm mn bn vb as sa op po io oi er re ui iu',
+  'neighbors': 'nm mn bn vb as sa op po io oi er re ui iu',
 };
 
 export function randomPrompt(exclude) {

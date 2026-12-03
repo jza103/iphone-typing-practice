@@ -44,7 +44,7 @@ test('touches just above the top row hit the predictive bar, like iOS', () => {
   assert.equal(hitTest(L, q.x + 5, q.y - 7).id, 'suggest');
 });
 
-test('a tap at the centre of each key registers that key', () => {
+test('a tap at the center of each key registers that key', () => {
   for (const k of L.keys) {
     const c = center(k);
     assert.equal(hitTest(L, c.x, c.y).id, k.id);
@@ -60,7 +60,7 @@ test('taps in the gap go to the nearest key (no dead zones)', () => {
   assert.equal(hitTest(L, gapMid + 0.5, y).id, 'd');
 });
 
-test('a tap just right of a key edge registers the neighbour', () => {
+test('a tap just right of a key edge registers the neighbor', () => {
   const n = keyById(L, 'n');
   const c = center(n);
   // Aim for n but land 0.6 key-widths to the right -> m.
@@ -92,12 +92,12 @@ test('hiding the prediction bar drops its hit area and moves the keys up', () =>
   assert.equal(hitTest(off, 30, 2).id, 'q');
 });
 
-test('classifyMiss: near neighbours are aim misses, far keys are spelling slips', () => {
+test('classifyMiss: near neighbors are aim misses, far keys are spelling slips', () => {
   const o = keyById(L, 'o');
   const at = (id) => center(keyById(L, id));
   for (const id of ['p', 'i', 'k', 'l']) assert.equal(classifyMiss(L, o, at(id).x, at(id).y), 'aim', id);
   for (const id of ['m', 'u', 't', 'a', 'space']) assert.equal(classifyMiss(L, o, at(id).x, at(id).y), 'slip', id);
-  // Anything more than a key width past the target's edge is a slip, even on a neighbour's far side.
+  // Anything more than a key width past the target's edge is a slip, even on a neighbor's far side.
   const i = keyById(L, 'i');
   assert.equal(classifyMiss(L, o, i.x + 2, at('i').y), 'slip');
 });

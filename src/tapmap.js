@@ -18,7 +18,7 @@ function el(name, attrs = {}, cls) {
 
 /**
  * Where to draw a tap on a layout of (possibly) different width than the one
- * it was recorded on: intended key centre + offset, with x scaled by width.
+ * it was recorded on: intended key center + offset, with x scaled by width.
  */
 export function projectTap(layout, tap) {
   const key = keyById(layout, tap.intended);
@@ -33,7 +33,7 @@ export function projectTap(layout, tap) {
  * @param {object[]} taps
  * @param {{ width:number, focus?:string|null, missesOnly?:boolean, onKey?:(id)=>void }} opts
  */
-export function drawTapMap(svg, taps, { width, focus = null, missesOnly = false, onKey, bar = true } = {}) {
+export function drawTapMap(svg, taps, { width, focus = null, only = null, missesOnly = false, onKey, bar = true } = {}) {
   const layout = computeLayout(width, { bar });
   svg.replaceChildren();
   svg.setAttribute('viewBox', `0 0 ${width} ${layout.height}`);
@@ -44,7 +44,9 @@ export function drawTapMap(svg, taps, { width, focus = null, missesOnly = false,
   const keysG = el('g', {}, 'map-keys');
   for (const k of layout.keys) {
     const s = summary.get(k.id);
-    const g = el('g', {}, `map-key${focus === k.id ? ' focus' : ''}${focus && focus !== k.id ? ' dim' : ''}`);
+    // `only` (a Set of key ids) dims every other key, e.g. the letters of a drill.
+    const dim = (focus && focus !== k.id) || (!focus && only && !only.has(k.id));
+    const g = el('g', {}, `map-key${focus === k.id ? ' focus' : ''}${dim ? ' dim' : ''}`);
     g.append(el('rect', { x: k.x, y: k.y, width: k.w, height: k.h, rx: METRICS.radius }, `map-key-bg kind-${k.kind}`));
     // Tint by miss rate so trouble keys stand out.
     if (s && s.misses) {
@@ -69,7 +71,7 @@ export function drawTapMap(svg, taps, { width, focus = null, missesOnly = false,
   }
   svg.append(dotsG);
 
-  // Average landing point per key: a line from key centre to the mean.
+  // Average landing point per key: a line from key center to the mean.
   const biasG = el('g', {}, 'map-bias');
   for (const [id, s] of summary) {
     if (focus && id !== focus) continue;
@@ -80,7 +82,7 @@ export function drawTapMap(svg, taps, { width, focus = null, missesOnly = false,
     const sx = layout.width / (medianWidth(taps, id) || layout.width);
     const m = { x: c.x + s.meanDx * sx, y: c.y + s.meanDy };
     biasG.append(el('line', { x1: c.x, y1: c.y, x2: m.x, y2: m.y }, 'bias-line'));
-    biasG.append(el('circle', { cx: c.x, cy: c.y, r: 1.5 }, 'bias-centre'));
+    biasG.append(el('circle', { cx: c.x, cy: c.y, r: 1.5 }, 'bias-center'));
     biasG.append(el('circle', { cx: m.x, cy: m.y, r: 3.5 }, 'bias-mean'));
   }
   svg.append(biasG);

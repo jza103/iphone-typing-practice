@@ -1,6 +1,6 @@
 # Tap Trainer — iPhone typing practice
 
-A mobile web app for practising typing on an iPhone-style keyboard that records
+A mobile web app for practicing typing on an iPhone-style keyboard that records
 **exactly where every tap lands**, so you can see whether "I hit the right key
 but it typed the one next to it" is your aim or the keyboard.
 
@@ -32,8 +32,12 @@ that registered.
   first-try taps for a letter) is "weak": Sentences picks sentences containing
   weak spots more often and sometimes tacks a few weak words on the end, until
   you type them cleanly enough that they drop off. The Weak spots tab lists
-  them, and you can practise just your weak words, just your weak letters, or
-  tap one to practise only that.
+  them, and you can practice just your weak words, just your weak letters, or
+  tap one to practice only that.
+- **Tap map → Last exercise**: shows only the taps from your most recent
+  exercise (a run of prompts in one mode and hand). After a letter drill it
+  shows only the drilled letters. "See tap map" at the end of a prompt opens
+  this view.
 - **Typing with: Left thumb / Both / Right thumb**: every tap is tagged with the
   mode you're in, and the tap map, aim offsets and weak spots are kept
   separately per mode, so practice adapts to how you're typing.
