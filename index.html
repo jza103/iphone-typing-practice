@@ -32,8 +32,15 @@
           <option value="bottom row">Drill: bottom row</option>
           <option value="neighbours">Drill: neighbours</option>
         </select>
-        <label class="toggle"><input type="checkbox" id="show-taps" /> Show my taps</label>
         <button id="skip" class="link">Skip</button>
+        <select id="repeat" aria-label="Retype missed words">
+          <option value="0">Retype misses: off</option>
+          <option value="1">Retype misses 1×</option>
+          <option value="2">Retype misses 2×</option>
+          <option value="3">Retype misses 3×</option>
+          <option value="5">Retype misses 5×</option>
+        </select>
+        <label class="toggle"><input type="checkbox" id="show-taps" /> Show my taps</label>
       </div>
 
       <div id="prompt" class="prompt" aria-live="polite"></div>
@@ -53,6 +60,9 @@
       </div>
 
       <p class="hint">
+        Accuracy counts each letter once: only your first wrong tap on a letter counts, not the taps you make while
+        stuck on it. With a <b>retype</b> option on, any word you miss gets added again
+        <span class="rep-sample">underlined</span> right after it.
         With <b>Show my taps</b> on, a dot marks exactly where each touch landed. Green means it hit the key you
         needed; red means it didn't, and the key you needed gets outlined.
       </p>
