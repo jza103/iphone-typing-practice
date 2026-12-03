@@ -310,6 +310,8 @@ test('tap map draws a misses-only average when Misses only is on', { skip: !play
   await page.check('#misses-only');
   assert.equal(await page.locator('#map .miss-mean').count(), 1);
   assert.equal(await page.locator('#aim-col').textContent(), 'Avg miss');
+  assert.match(await page.locator('#key-table tbody').textContent(), /%\s*\(1\)/);
+  assert.match(await page.locator('#map-summary').textContent(), /1\s*misses \(/);
   assert.deepEqual(errors, []);
   await page.context().close();
 });

@@ -246,3 +246,6 @@ table.list .emptycell { color: var(--muted); }
 .miss-line { stroke: var(--missmean); stroke-width: 2; stroke-dasharray: 3 2; }
 .miss-mean { fill: var(--surface); stroke: var(--missmean); stroke-width: 2; }
 .sw.missmean { background: var(--surface); border: 2px solid var(--missmean); border-radius: 2px; transform: rotate(45deg); width: 9px; height: 9px; }
+.tiles { flex-wrap: wrap; }
+.tiles .tile { flex: 1 1 40%; }
+td .n { color: var(--muted); font-weight: 400; font-size: 12px; }

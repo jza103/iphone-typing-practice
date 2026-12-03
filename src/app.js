@@ -324,6 +324,7 @@ function renderMap() {
       <div class="tiles">
         <div class="tile"><b>${letterTaps.length}</b><span>taps</span></div>
         <div class="tile"><b>${Math.round(accuracy(correct, letterTaps.length))}%</b><span>hit intended key</span></div>
+        <div class="tile"><b>${letterTaps.length - correct}</b><span>misses (${Math.round(100 - accuracy(correct, letterTaps.length))}%)</span></div>
         <div class="tile"><b>${describeOffset(bias.meanDx, bias.meanDy)}</b><span>average aim vs key center</span></div>
       </div>
       ${
@@ -350,7 +351,7 @@ function renderMap() {
       return `<tr class="${s.key === state.focus ? 'sel' : ''}" data-key="${s.key}">
         <td class="k">${label(s.key)}</td>
         <td>${s.count}</td>
-        <td class="${s.missRate >= 0.15 ? 'bad' : ''}">${Math.round(s.missRate * 100)}%</td>
+        <td class="${s.missRate >= 0.15 ? 'bad' : ''}">${Math.round(s.missRate * 100)}% <span class="n">(${s.misses})</span></td>
         <td>${
           state.missesOnly
             ? s.misses
@@ -371,6 +372,8 @@ function renderMap() {
 const label = keyLabel;
 
 // ---------- weak spots ----------
+
+const countMisses = (h) => [...h].filter((c) => c === '1').length;
 
 function historyDots(h) {
   return `<span class="hist">${[...h].map((c) => `<i class="${c === '1' ? 'm' : 'c'}"></i>`).join('')}</span>`;
@@ -397,8 +400,8 @@ function renderWeak() {
         .map(
           (l) => `<tr data-letter="${l.letter}" class="${weakSet.has(l.letter) ? 'weak' : ''}">
           <td class="k">${l.letter.toUpperCase()}</td>
-          <td class="${weakSet.has(l.letter) ? 'bad' : ''}">${Math.round(l.rate * 100)}%</td>
-          <td>${l.tries}</td>
+          <td class="${weakSet.has(l.letter) ? 'bad' : ''}">${Math.round(l.rate * 100)}% <span class="n">(${countMisses(l.history)} of ${l.history.length})</span></td>
+          <td>${l.misses} / ${l.tries}</td>
           <td class="go">Practice ›</td></tr>`,
         )
         .join('')
@@ -409,7 +412,7 @@ function renderWeak() {
         .map(
           (w) => `<tr data-word="${w.word}">
           <td class="k">${w.word}</td>
-          <td class="bad">${Math.round(w.rate * 100)}%</td>
+          <td class="bad">${Math.round(w.rate * 100)}% <span class="n">(${countMisses(w.history)} of ${w.history.length})</span></td>
           <td>${historyDots(w.history)}</td>
           <td class="go">Practice ›</td></tr>`,
         )
