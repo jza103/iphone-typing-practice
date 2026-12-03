@@ -33,8 +33,8 @@ export function projectTap(layout, tap) {
  * @param {object[]} taps
  * @param {{ width:number, focus?:string|null, missesOnly?:boolean, onKey?:(id)=>void }} opts
  */
-export function drawTapMap(svg, taps, { width, focus = null, missesOnly = false, onKey } = {}) {
-  const layout = computeLayout(width);
+export function drawTapMap(svg, taps, { width, focus = null, missesOnly = false, onKey, bar = true } = {}) {
+  const layout = computeLayout(width, { bar });
   svg.replaceChildren();
   svg.setAttribute('viewBox', `0 0 ${width} ${layout.height}`);
   svg.setAttribute('width', width);

@@ -1,8 +1,11 @@
 import { Keyboard } from './keyboard.js';
 import { keyById, center } from './layout.js';
 import { Session } from './session.js';
-import { randomPrompt, DRILLS } from './prompts.js';
-import { loadTaps, saveTaps, clearTaps } from './storage.js';
+import { PROMPTS, WORDS, DRILLS } from './prompts.js';
+import { loadTaps, saveTaps, clearTaps, loadWordStats, saveWordStats, clearWordStats } from './storage.js';
+import {
+  recordWord, weakWords, weakLetters, letterStats, weakWordsPrompt, lettersPrompt, singleWordPrompt, adaptivePrompt, WORD_WINDOW,
+} from './weakness.js';
 import { summaryList, overallBias, describeOffset, topConfusions, accuracy } from './stats.js';
 import { drawTapMap, keyLabel } from './tapmap.js';
 
@@ -10,6 +13,8 @@ const $ = (sel) => document.querySelector(sel);
 
 const state = {
   taps: loadTaps(),
+  words: loadWordStats(),
+  target: null, // { type: 'word' | 'letter', value } when practising one item
   session: null,
   sessionId: Date.now(),
   source: 'sentences',
@@ -18,7 +23,7 @@ const state = {
   range: 'all',
 };
 
-let prefs = { showTaps: true, repeatMisses: 0 };
+let prefs = { showTaps: true, repeatMisses: 0, predictBar: true, hand: 'both' };
 try {
   prefs = { ...prefs, ...JSON.parse(localStorage.getItem('typing-trainer.prefs') || '{}') };
 } catch {
@@ -30,6 +35,22 @@ function savePrefs() {
   } catch {
     /* ignore */
   }
+}
+
+// ---------- hand mode ----------
+// Taps and word history are kept separately for left thumb, right thumb and
+// both thumbs, so feedback and practice follow how you're typing right now.
+// Taps logged before hand modes existed count as "both".
+
+const HAND_NAMES = { left: 'left thumb', right: 'right thumb', both: 'both thumbs' };
+
+function handTaps() {
+  return state.taps.filter((t) => (t.h || 'both') === prefs.hand);
+}
+
+function handWords() {
+  if (!state.words[prefs.hand]) state.words[prefs.hand] = {};
+  return state.words[prefs.hand];
 }
 
 // ---------- keyboard ----------
@@ -74,6 +95,8 @@ function handleTap({ key, x, y, downX, downY, layout }) {
     kbW: round(layout.width),
     keyW: round(intendedKey.w),
     keyH: round(intendedKey.h),
+    f: result.firstTry ? 1 : 0,
+    h: prefs.hand,
   });
   state.taps = saveTaps(state.taps);
 
@@ -98,14 +121,66 @@ const round = (n) => Math.round(n * 10) / 10;
 
 // ---------- practice ----------
 
+function weakSpots() {
+  return { weakW: weakWords(handWords()), weakL: weakLetters(handTaps()) };
+}
+
+function letterRates(weakL) {
+  return Object.fromEntries(weakL.map((l) => [l.letter, l.rate]));
+}
+
+// Returns [text, note shown under the prompt].
 function pickText() {
-  if (state.source === 'sentences') return randomPrompt(state.session?.text);
-  return DRILLS[state.source];
+  const { weakW, weakL } = weakSpots();
+  const exclude = state.session?.text;
+  const sentences = () => adaptivePrompt({ prompts: PROMPTS, bank: WORDS, weakW, weakL, exclude });
+  switch (state.source) {
+    case 'sentences':
+      return [sentences(), weakW.length || weakL.length ? 'Sentences lean towards your weak spots.' : ''];
+    case 'weak-words':
+      if (!weakW.length) return [sentences(), 'No weak words right now, so here’s a sentence.'];
+      return [weakWordsPrompt(weakW, 10), `Practising your ${weakW.length} weak word${weakW.length === 1 ? '' : 's'}.`];
+    case 'weak-letters':
+      if (!weakL.length) return [sentences(), 'No weak letters right now, so here’s a sentence.'];
+      return [
+        lettersPrompt(weakL.map((l) => l.letter), WORDS, 10, Math.random, letterRates(weakL)),
+        `Words heavy on ${weakL.map((l) => l.letter.toUpperCase()).join(', ')}.`,
+      ];
+    case 'target': {
+      const t = state.target;
+      if (t.type === 'word') return [singleWordPrompt(t.value, 6), `Practising only “${t.value}”.`];
+      return [lettersPrompt([t.value], WORDS, 8), `Practising only the letter ${t.value.toUpperCase()}.`];
+    }
+    default:
+      return [DRILLS[state.source], ''];
+  }
+}
+
+function onWord(word, missed) {
+  recordWord(handWords(), word, missed);
+  saveWordStats(state.words);
 }
 
 function nextPrompt() {
-  state.session = new Session(pickText(), { repeatMisses: prefs.repeatMisses });
+  const [text, note] = pickText();
+  state.session = new Session(text, { repeatMisses: prefs.repeatMisses, onWord });
+  $('#source-note').textContent = note;
   renderPrompt();
+}
+
+function practiseTarget(type, value) {
+  state.target = { type, value };
+  const opt = $('#source option[value="target"]');
+  opt.hidden = false;
+  opt.textContent = type === 'word' ? `Only: “${value}”` : `Only: letter ${value.toUpperCase()}`;
+  setSource('target');
+}
+
+function setSource(value) {
+  state.source = value;
+  $('#source').value = value;
+  showTab('practice');
+  nextPrompt();
 }
 
 function renderPrompt() {
@@ -125,7 +200,7 @@ function renderPrompt() {
   // Mirror iOS: shift is on at the start of a sentence, and the predictive bar
   // shows the word in progress, the word you're on, and the next one.
   kb.setShift(s.pos === 0);
-  kb.setSuggestions(suggestionsFor(s.text, s.pos));
+  if (prefs.predictBar) kb.setSuggestions(suggestionsFor(s.text, s.pos));
 
   const st = s.stats();
   $('#wpm').textContent = Math.round(st.wpm);
@@ -137,14 +212,16 @@ function renderPrompt() {
 // ---------- tap map ----------
 
 function filteredTaps() {
-  if (state.range === 'session') return state.taps.filter((t) => t.s === state.sessionId);
-  if (state.range === 'last200') return state.taps.slice(-200);
-  return state.taps;
+  const taps = handTaps();
+  if (state.range === 'session') return taps.filter((t) => t.s === state.sessionId);
+  if (state.range === 'last200') return taps.slice(-200);
+  return taps;
 }
 
 function renderMap() {
   const taps = filteredTaps();
   drawTapMap($('#map'), taps, {
+    bar: prefs.predictBar,
     width: Math.min(document.documentElement.clientWidth - 16, 430),
     focus: state.focus,
     missesOnly: state.missesOnly,
@@ -197,12 +274,61 @@ function renderMap() {
 
 const label = keyLabel;
 
+// ---------- weak spots ----------
+
+function historyDots(h) {
+  return `<span class="hist">${[...h].map((c) => `<i class="${c === '1' ? 'm' : 'c'}"></i>`).join('')}</span>`;
+}
+
+function renderWeak() {
+  const weakW = weakWords(handWords());
+  const taps = handTaps();
+  const allLetters = letterStats(taps);
+  const weakL = weakLetters(taps);
+  const weakSet = new Set(weakL.map((l) => l.letter));
+
+  $('#weak-summary').innerHTML = `
+    <div class="tiles">
+      <div class="tile"><b>${weakL.length}</b><span>weak letters</span></div>
+      <div class="tile"><b>${weakW.length}</b><span>weak words</span></div>
+    </div>`;
+  $('#practise-weak-words').disabled = !weakW.length;
+  $('#practise-weak-letters').disabled = !weakL.length;
+
+  $('#letters-table tbody').innerHTML = allLetters.length
+    ? allLetters
+        .filter((l) => l.history.length)
+        .map(
+          (l) => `<tr data-letter="${l.letter}" class="${weakSet.has(l.letter) ? 'weak' : ''}">
+          <td class="k">${l.letter.toUpperCase()}</td>
+          <td class="${weakSet.has(l.letter) ? 'bad' : ''}">${Math.round(l.rate * 100)}%</td>
+          <td>${l.tries}</td>
+          <td class="go">Practise ›</td></tr>`,
+        )
+        .join('')
+    : '<tr><td colspan="4" class="emptycell">Type a few prompts first.</td></tr>';
+
+  $('#words-table tbody').innerHTML = weakW.length
+    ? weakW
+        .map(
+          (w) => `<tr data-word="${w.word}">
+          <td class="k">${w.word}</td>
+          <td class="bad">${Math.round(w.rate * 100)}%</td>
+          <td>${historyDots(w.history)}</td>
+          <td class="go">Practise ›</td></tr>`,
+        )
+        .join('')
+    : '<tr><td colspan="4" class="emptycell">No weak words. Nice.</td></tr>';
+}
+
 // ---------- tabs & controls ----------
 
 function showTab(name) {
   document.body.dataset.tab = name;
   for (const b of document.querySelectorAll('[data-tab-btn]')) b.setAttribute('aria-selected', String(b.dataset.tabBtn === name));
+  for (const el of document.querySelectorAll('.hand-name')) el.textContent = HAND_NAMES[prefs.hand];
   if (name === 'map') renderMap();
+  if (name === 'weak') renderWeak();
 }
 
 for (const b of document.querySelectorAll('[data-tab-btn]')) b.addEventListener('click', () => showTab(b.dataset.tabBtn));
@@ -221,9 +347,36 @@ $('#repeat').addEventListener('change', (e) => {
   state.session.repeatMisses = prefs.repeatMisses;
 });
 
-$('#source').addEventListener('change', (e) => {
-  state.source = e.target.value;
-  nextPrompt();
+$('#source').addEventListener('change', (e) => setSource(e.target.value));
+
+function setHand(hand) {
+  prefs.hand = hand;
+  savePrefs();
+  for (const b of document.querySelectorAll('[data-hand]')) b.setAttribute('aria-pressed', String(b.dataset.hand === hand));
+  showTab(document.body.dataset.tab);
+  // Weak spots differ per hand, so pick fresh text unless you're mid-prompt.
+  if (!state.session || state.session.pos === 0 || state.session.done) nextPrompt();
+}
+for (const b of document.querySelectorAll('[data-hand]')) b.addEventListener('click', () => setHand(b.dataset.hand));
+
+$('#predict-bar').checked = prefs.predictBar;
+$('#predict-bar').addEventListener('change', (e) => {
+  prefs.predictBar = e.target.checked;
+  savePrefs();
+  lastW = 0;
+  layoutAll();
+  renderPrompt();
+});
+
+$('#practise-weak-words').addEventListener('click', () => setSource('weak-words'));
+$('#practise-weak-letters').addEventListener('click', () => setSource('weak-letters'));
+$('#letters-table tbody').addEventListener('click', (e) => {
+  const tr = e.target.closest('tr[data-letter]');
+  if (tr) practiseTarget('letter', tr.dataset.letter);
+});
+$('#words-table tbody').addEventListener('click', (e) => {
+  const tr = e.target.closest('tr[data-word]');
+  if (tr) practiseTarget('word', tr.dataset.word);
 });
 $('#skip').addEventListener('click', nextPrompt);
 $('#next').addEventListener('click', nextPrompt);
@@ -256,7 +409,9 @@ $('#clear').addEventListener('click', () => {
   const btn = $('#clear');
   if (btn.dataset.armed) {
     clearTaps();
+    clearWordStats();
     state.taps = [];
+    state.words = {};
     delete btn.dataset.armed;
     btn.textContent = 'Clear data';
     renderMap();
@@ -275,7 +430,7 @@ function layoutAll() {
   const w = kbWidth();
   if (w !== lastW) {
     lastW = w;
-    kb.render(w);
+    kb.render(w, { bar: prefs.predictBar });
   }
   if (document.body.dataset.tab === 'map') renderMap();
 }
@@ -285,12 +440,13 @@ window.addEventListener('resize', layoutAll);
 document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
 
 layoutAll();
-nextPrompt();
 showTab('practice');
+setHand(['left', 'right', 'both'].includes(prefs.hand) ? prefs.hand : 'both');
+if (!state.session) nextPrompt();
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
 
 // Exposed for debugging in the console.
-window.__trainer = { state, keyById };
+window.__trainer = { state, keyById, WORD_WINDOW };

@@ -35,3 +35,32 @@ export function randomPrompt(exclude) {
   const pool = PROMPTS.filter((p) => p !== exclude);
   return pool[Math.floor(Math.random() * pool.length)];
 }
+
+// Common words used to build letter practice. Every letter appears in several.
+const COMMON = `the be to of and a in that have it for not on with he as you do at this but his by from they we say her
+she or an will my one all would there their what so up out if about who get which go me when make can like time no just
+him know take people into year your good some could them see other than then now look only come its over think also back
+after use two how our work first well way even new want because any these give day most us great very need between
+quick brown fox jumps lazy dog pack box five dozen liquor jugs vexingly daft zebras jump sphinx black quartz judge vow
+zero zone zip quiz fizz jazz puzzle lizard blaze maze prize size frozen amazing
+quite quiet queen quest quote equal square request quality question
+jacket jelly join joke juice jungle major object enjoy project subject
+extra next text exact expect example relax mix six fix box tax
+keep keys kind king kick knock knee kitchen ticket market thank
+vote very visit voice value every never level given over seven
+young yellow yes yet year yard type eye try day way away
+wish world water would wrong write wait walk week swim show slow
+glass grass going great green girl gift give change huge
+phone photo happy hope help hold home hour high hand which
+milk mile mind move much many money moment summer
+new news night nine none noon open often only into window
+please place plan play paper people apple happen simple stop
+right real road room rest ready return order rather around
+sorry soon still start state small smile since sense miss less
+bring black brown bubble number above maybe job baby bob
+call come could cold cool cake back face dance nice once
+dinner door down drive drink idea friend food find field fresh
+lunch long late little light love last letter hello well
+tomorrow today tired trip tea team table later little`;
+
+export const WORDS = [...new Set([...COMMON.split(/\s+/), ...PROMPTS.flatMap((p) => p.split(' '))])].filter((w) => /^[a-z]+$/.test(w));
