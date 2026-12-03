@@ -15,7 +15,7 @@
     <link rel="apple-touch-icon" href="icon-180.png" />
     <link rel="stylesheet" href="style.css" />
   </head>
-  <body data-tab="practice">
+  <body data-tab="practice" data-keyboard="app">
     <button id="update-banner" class="update-banner" hidden>
       New version available (<span id="update-what"></span>). <b>Tap to update</b>, your data stays.
     </button>
@@ -34,6 +34,11 @@
     </header>
 
     <main id="practice" class="view">
+      <div class="seg kb-choice" role="group" aria-label="Keyboard">
+        <span>Keyboard</span>
+        <button data-kb-btn="app" aria-pressed="true">This app’s</button>
+        <button data-kb-btn="ios" aria-pressed="false">iOS keyboard</button>
+      </div>
       <div class="controls">
         <select id="source" aria-label="What to type">
           <option value="sentences">Sentences</option>
@@ -54,13 +59,34 @@
         </select>
       </div>
       <div class="controls toggles">
-        <label class="toggle"><input type="checkbox" id="show-taps" /> Show my taps</label>
-        <label class="toggle"><input type="checkbox" id="predict-bar" /> Prediction bar</label>
+        <label class="toggle app-only"><input type="checkbox" id="show-taps" /> Show my taps</label>
+        <label class="toggle app-only"><input type="checkbox" id="predict-bar" /> Prediction bar</label>
+        <select id="ios-predictive" class="ios-only" aria-label="Predictive setting in iOS">
+          <option value="1">iOS Predictive: on</option>
+          <option value="0">iOS Predictive: off</option>
+        </select>
+        <select id="ios-autocorrect" class="ios-only" aria-label="Autocorrect in the text box">
+          <option value="1">Autocorrect: on</option>
+          <option value="0">Autocorrect: off</option>
+        </select>
         <button id="skip" class="link">Skip</button>
       </div>
 
       <div id="prompt" class="prompt" aria-live="polite"></div>
       <p id="source-note" class="source-note"></p>
+      <input
+        id="native-input"
+        class="native-input ios-only"
+        type="text"
+        autocomplete="off"
+        autocapitalize="sentences"
+        autocorrect="on"
+        spellcheck="true"
+        enterkeyhint="next"
+        aria-label="Type here with the iOS keyboard"
+        placeholder="Tap here to type with the iOS keyboard"
+      />
+      <p id="native-note" class="fine ios-only" aria-live="polite"></p>
 
       <div class="stats">
         <div><b id="wpm">0</b><span>WPM</span></div>
@@ -77,7 +103,16 @@
         </div>
       </div>
 
-      <p class="hint">
+      <p class="hint ios-only">
+        <b>iOS keyboard test:</b> type the prompt in the box with your phone’s own keyboard. It works like the app
+        keyboard: a wrong letter is counted once and doesn’t go in, so just type the right one. Tapping a prediction or
+        letting autocorrect swap a word doesn’t count; type every letter. There’s no tap map here (a web page can’t see
+        where you touch the iOS keyboard), but speed, accuracy and which letters you miss are saved separately, so you
+        can compare on the <b>Progress</b> tab. A wrong letter next to the one you needed counts as an aim miss;
+        anything further away is a spelling slip. Set <b>iOS Predictive</b> to match Settings › General › Keyboard ›
+        Predictive so each result records how you typed.
+      </p>
+      <p class="hint app-only">
         Accuracy counts each letter once: only your first wrong tap on a letter counts, not the taps you make while
         stuck on it. With a <b>retype</b> option on, any word you miss gets added again
         <span class="rep-sample">underlined</span> right after it.
@@ -117,6 +152,11 @@
 
     <section id="progress-view" class="view">
       <div class="map-controls">
+        <select id="prog-kb" aria-label="Which keyboard">
+          <option value="app">This app’s keyboard</option>
+          <option value="ios">iOS keyboard</option>
+          <option value="compare">Compare both</option>
+        </select>
         <select id="prog-by" aria-label="Group by">
           <option value="day">By day</option>
           <option value="session">By exercise</option>
@@ -132,16 +172,17 @@
       </div>
       <div id="prog-body">
         <div id="prog-tiles" class="tiles"></div>
+        <div id="prog-compare" class="chart-card compare-only"></div>
         <div class="chart-card"><h3>Speed <span>words per minute</span></h3><div class="chart-box" id="chart-wpm"></div></div>
         <div class="chart-card"><h3>Accuracy <span>% of letters right first time</span></h3><div class="chart-box" id="chart-acc"></div></div>
         <div class="chart-card">
           <h3>Misses per 100 letters</h3>
-          <p class="legend"><i class="sw s-aim"></i> aim misses &nbsp; <i class="sw s-slip"></i> spelling slips</p>
+          <p class="legend" id="miss-legend"></p>
           <div class="chart-box" id="chart-miss"></div>
         </div>
-        <div class="chart-card"><h3>Aim <span>average distance from key center, pt (lower is better)</span></h3><div class="chart-box" id="chart-offset"></div></div>
-        <div class="chart-card"><h3>Weak letters <span>count at the end of each point</span></h3><div class="chart-box" id="chart-weak"></div></div>
-        <details class="prog-table">
+        <div class="chart-card not-ios"><h3>Aim <span>average distance from key center, pt (lower is better)</span></h3><div class="chart-box" id="chart-offset"></div></div>
+        <div class="chart-card not-ios"><h3>Weak letters <span>count at the end of each point</span></h3><div class="chart-box" id="chart-weak"></div></div>
+        <details class="prog-table not-compare">
           <summary>Show as a table</summary>
           <table class="list">
             <thead><tr><th>When</th><th>WPM</th><th>Acc</th><th>Aim / slips</th><th>Aim pt</th><th>Weak</th></tr></thead>

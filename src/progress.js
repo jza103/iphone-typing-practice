@@ -44,7 +44,7 @@ export function bucketStats(taps) {
   const slips = first.filter(isSlipTap).length;
   const wrong = first.filter((t) => t.registered !== t.intended).length;
   const aimMisses = wrong - slips;
-  const aimTaps = taps.filter((t) => !isSlipTap(t));
+  const aimTaps = taps.filter((t) => !isSlipTap(t) && typeof t.dx === 'number');
   const offset = aimTaps.length ? aimTaps.reduce((s, t) => s + Math.hypot(t.dx, t.dy), 0) / aimTaps.length : null;
   return {
     letters,
@@ -88,4 +88,37 @@ export function trend(series, field) {
   const vals = series.map((p) => p[field]).filter((v) => v != null);
   if (vals.length < 2) return null;
   return { first: vals[0], last: vals[vals.length - 1], change: vals[vals.length - 1] - vals[0] };
+}
+
+/**
+ * Line up two series (e.g. app keyboard and iOS keyboard) on one x-axis:
+ * every bucket either has, oldest first, with null where one side has none.
+ */
+export function alignSeries(a, b) {
+  const map = new Map();
+  for (const [side, series] of [['a', a], ['b', b]]) {
+    for (const p of series) {
+      const row = map.get(p.key) ?? { key: p.key, start: p.start, a: null, b: null };
+      row[side] = p;
+      row.start = Math.min(row.start, p.start);
+      map.set(p.key, row);
+    }
+  }
+  return [...map.values()].sort((x, y) => x.start - y.start);
+}
+
+/** First-try miss rate per letter, worst first (letters with at least `min` tries). */
+export function letterMissRates(taps, { min = 5, aimOnly = true } = {}) {
+  const by = new Map();
+  for (const t of taps) {
+    if (!isFirstTry(t) || t.intended.length !== 1) continue;
+    const e = by.get(t.intended) ?? { letter: t.intended, tries: 0, misses: 0 };
+    e.tries += 1;
+    if (t.registered !== t.intended && !(aimOnly && isSlipTap(t))) e.misses += 1;
+    by.set(t.intended, e);
+  }
+  return [...by.values()]
+    .filter((e) => e.tries >= min)
+    .map((e) => ({ ...e, rate: e.misses / e.tries }))
+    .sort((x, y) => y.rate - x.rate || y.tries - x.tries);
 }

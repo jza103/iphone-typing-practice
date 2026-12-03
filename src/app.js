@@ -1,12 +1,15 @@
 import { Keyboard } from './keyboard.js';
 import { BUILD, describeBuild, isNewer } from './build.js';
-import { progressSeries, trend } from './progress.js';
+import { progressSeries, trend, alignSeries, bucketStats, letterMissRates } from './progress.js';
+import { readKeystroke, typedText, normalizeChar, isNativeSlip, nativeTap, settingsLabel } from './native.js';
 import { lineChart } from './charts.js';
 import { makeBackup, parseBackup, mergeTaps, mergeWords, backupFilename } from './backup.js';
-import { keyById, center, classifyMiss, isSlipTap } from './layout.js';
+import { keyById, center, classifyMiss, isSlipTap, computeLayout } from './layout.js';
 import { Session } from './session.js';
 import { PROMPTS, WORDS, DRILLS } from './prompts.js';
-import { loadTaps, saveTaps, clearTaps, loadWordStats, saveWordStats, clearWordStats } from './storage.js';
+import {
+  loadTaps, saveTaps, clearTaps, loadWordStats, saveWordStats, clearWordStats, loadNative, saveNative, clearNative,
+} from './storage.js';
 import {
   recordWord, weakWords, weakLetters, letterStats, weakWordsPrompt, lettersPrompt, singleWordPrompt, adaptivePrompt, WORD_WINDOW,
 } from './weakness.js';
@@ -17,6 +20,7 @@ const $ = (sel) => document.querySelector(sel);
 
 const state = {
   taps: loadTaps(),
+  native: loadNative(), // keystrokes typed with the real iOS keyboard
   words: loadWordStats(),
   target: null, // { type: 'word' | 'letter', value } when practicing one item
   session: null,
@@ -34,7 +38,7 @@ try {
   /* private mode etc. */
 }
 
-let prefs = { showTaps: true, repeatMisses: 0, predictBar: true, hand: 'both' };
+let prefs = { showTaps: true, repeatMisses: 0, predictBar: true, hand: 'both', keyboard: 'app', iosPredictive: true, iosAutocorrect: true };
 try {
   prefs = { ...prefs, ...JSON.parse(localStorage.getItem('typing-trainer.prefs') || '{}') };
 } catch {
@@ -76,7 +80,7 @@ function kbWidth() {
 
 function handleTap({ key, x, y, downX, downY, layout }) {
   const s = state.session;
-  if (!s) return;
+  if (!s || prefs.keyboard === 'ios') return;
 
   if (s.done) {
     if (key.id === 'return' || key.id === 'space') nextPrompt();
@@ -186,6 +190,8 @@ function pickText() {
 }
 
 function onWord(word, missed) {
+  // Weak words track the app keyboard, where we can see your aim.
+  if (prefs.keyboard === 'ios') return;
   recordWord(handWords(), word, missed);
   saveWordStats(state.words);
 }
@@ -214,7 +220,8 @@ function exerciseLabel() {
 }
 
 function startExercise() {
-  state.exercise = { id: Date.now(), label: exerciseLabel(), letters: null, hand: prefs.hand };
+  const label = exerciseLabel() + (prefs.keyboard === 'ios' ? ' (iOS keyboard)' : '');
+  state.exercise = { id: Date.now(), label, letters: null, hand: prefs.hand, kb: prefs.keyboard };
 }
 
 function nextPrompt() {
@@ -268,7 +275,124 @@ function renderPrompt() {
   $('#misses').textContent = st.misses;
   $('#slips').textContent = st.slips;
   $('#done-banner').hidden = !s.done;
+  if (prefs.keyboard === 'ios') {
+    const shown = typedText(s.text, s.pos);
+    if (nativeInput.value !== shown) nativeInput.value = shown;
+  }
 }
+
+// ---------- iOS keyboard test ----------
+// A real text box, typed with the phone's own keyboard. Every keystroke is
+// read as it arrives: the right letter goes in, a wrong one is logged and
+// thrown away (like the app keyboard, which stops you on a miss). Anything
+// that isn't a single typed character (a prediction, an autocorrect swap,
+// a paste) is undone, so the result measures your keystrokes.
+
+const nativeInput = $('#native-input');
+const NATIVE_LAYOUT = computeLayout(414, { bar: true }); // only used to tell neighbors from far-off keys
+let noteTimer = 0;
+
+function nativeNote(msg) {
+  $('#native-note').textContent = msg;
+  clearTimeout(noteTimer);
+  if (msg) noteTimer = setTimeout(() => ($('#native-note').textContent = ''), 4000);
+}
+
+function handleNativeChar(raw) {
+  const s = state.session;
+  if (!s) return;
+  if (s.done) {
+    if (raw === ' ' || raw === '\n') nextPrompt();
+    return;
+  }
+  const intended = s.expected;
+  const ch = normalizeChar(raw);
+  const slip = ch !== intended && isNativeSlip(NATIVE_LAYOUT, intended, ch);
+  const result = s.input(ch, { slip });
+  if (!result) return;
+  if (result.firstTry || result.ok) {
+    state.native.push(
+      nativeTap({
+        layout: NATIVE_LAYOUT,
+        intendedChar: intended,
+        gotChar: ch,
+        firstTry: result.firstTry,
+        t: Date.now(),
+        s: state.sessionId,
+        e: state.exercise.id,
+        hand: prefs.hand,
+        settings: { predictive: prefs.iosPredictive, autocorrect: prefs.iosAutocorrect },
+      }),
+    );
+    state.native = saveNative(state.native);
+  }
+  if (!result.ok) {
+    $('#prompt').classList.remove('shake');
+    void $('#prompt').offsetWidth;
+    $('#prompt').classList.add('shake');
+  }
+  renderPrompt();
+}
+
+nativeInput.addEventListener('beforeinput', (e) => {
+  if (e.inputType === 'insertText' && e.data && [...e.data].length === 1) {
+    e.preventDefault();
+    handleNativeChar(e.data);
+  } else if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') {
+    e.preventDefault();
+    if (state.session?.done) nextPrompt();
+  }
+});
+// Whatever beforeinput didn't handle (it isn't always cancelable) lands here.
+nativeInput.addEventListener('input', () => {
+  const s = state.session;
+  const shown = typedText(s.text, s.pos);
+  const k = readKeystroke(shown, nativeInput.value);
+  if (k.type === 'char') handleNativeChar(k.ch);
+  else if (k.type === 'other') nativeNote('Predictions and autocorrect don’t count here: type each letter.');
+  else if (k.type === 'delete') nativeNote('No need to delete: wrong letters don’t go in.');
+  renderPrompt();
+});
+nativeInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    if (state.session?.done) nextPrompt();
+  }
+});
+
+function applyIosSettings() {
+  $('#ios-predictive').value = prefs.iosPredictive ? '1' : '0';
+  $('#ios-autocorrect').value = prefs.iosAutocorrect ? '1' : '0';
+  nativeInput.setAttribute('autocorrect', prefs.iosAutocorrect ? 'on' : 'off');
+  nativeInput.spellcheck = prefs.iosAutocorrect;
+}
+$('#ios-predictive').addEventListener('change', (e) => {
+  prefs.iosPredictive = e.target.value === '1';
+  savePrefs();
+});
+$('#ios-autocorrect').addEventListener('change', (e) => {
+  prefs.iosAutocorrect = e.target.value === '1';
+  savePrefs();
+  applyIosSettings();
+});
+
+function setKeyboard(mode) {
+  const changed = prefs.keyboard !== mode;
+  prefs.keyboard = mode;
+  savePrefs();
+  document.body.dataset.keyboard = mode;
+  for (const b of document.querySelectorAll('[data-kb-btn]')) b.setAttribute('aria-pressed', String(b.dataset.kbBtn === mode));
+  if (changed) {
+    startExercise();
+    nextPrompt();
+  }
+  nativeNote('');
+  // Bring up the iOS keyboard right away (this runs inside the tap, so iOS allows it).
+  if (mode === 'ios') nativeInput.focus();
+  else nativeInput.blur();
+}
+for (const b of document.querySelectorAll('[data-kb-btn]')) b.addEventListener('click', () => setKeyboard(b.dataset.kbBtn));
+applyIosSettings();
 
 // ---------- tap map ----------
 
@@ -393,29 +517,58 @@ function trendTile(value, label, t, { unit = '', better = 'up', digits = 0 } = {
   return `<div class="tile"><b>${value}</b><span>${label}</span>${delta}</div>`;
 }
 
+function byHand(list, allHands) {
+  return allHands ? list : list.filter((t) => (t.h || 'both') === prefs.hand);
+}
+
+const KB_NAMES = { app: 'This app’s keyboard', ios: 'iOS keyboard' };
+const fmt = (v, d = 0) => (v == null || Number.isNaN(v) ? '–' : v.toFixed(d));
+
+function accuracyAxis(values) {
+  const vals = values.filter((v) => v != null);
+  return { yMin: Math.max(0, Math.floor((Math.min(...vals, 100) - 5) / 10) * 10), yMax: 100 };
+}
+
 function renderProgress() {
+  const view = $('#prog-kb').value;
   const by = $('#prog-by').value;
   const allHands = $('#prog-hand').value === 'all';
-  const taps = allHands ? state.taps : handTaps({ withSlips: true });
-  const series = progressSeries(taps, { by });
-  $('#prog-scope').innerHTML = allHands ? 'All hands combined.' : `Typing with <b>${HAND_NAMES[prefs.hand]}</b>.`;
+  $('#progress-view').dataset.view = view;
+  const appTaps = byHand(state.taps, allHands);
+  const iosTaps = byHand(state.native, allHands);
+  const handText = allHands ? 'All hands combined' : `Typing with <b>${HAND_NAMES[prefs.hand]}</b>`;
+  $('#prog-scope').innerHTML =
+    view === 'compare' ? `${handText}: the app’s keyboard vs the iOS keyboard.` : `${handText}, ${KB_NAMES[view]}.`;
+
+  if (view === 'compare') return renderCompare(appTaps, iosTaps, by);
+
+  const series = progressSeries(view === 'ios' ? iosTaps : appTaps, { by });
   $('#prog-empty').hidden = series.length > 0;
   $('#prog-body').hidden = series.length === 0;
+  $('#prog-empty').textContent =
+    view === 'ios'
+      ? 'No iOS keyboard results yet. On the Practice tab, switch Keyboard to “iOS keyboard” and type a few prompts.'
+      : 'Not enough history yet. Each point needs at least 10 letters typed; keep practicing and check back.';
   if (!series.length) return;
 
   const last = series[series.length - 1];
-  const fmt = (v, d = 0) => (v == null ? '–' : v.toFixed(d));
   $('#prog-tiles').innerHTML = [
     trendTile(fmt(last.wpm), 'WPM, latest', trend(series, 'wpm')),
     trendTile(`${fmt(last.accuracy)}%`, 'accuracy, latest', trend(series, 'accuracy'), { unit: ' pts' }),
-    trendTile(fmt(last.offset, 1), 'pt from center', trend(series, 'offset'), { better: 'down', digits: 1 }),
-    trendTile(String(last.weakLetters), 'weak letters now', trend(series, 'weakLetters'), { better: 'down' }),
+    view === 'ios'
+      ? trendTile(fmt(last.aimPer100, 1), 'aim misses per 100', trend(series, 'aimPer100'), { better: 'down', digits: 1 })
+      : trendTile(fmt(last.offset, 1), 'pt from center', trend(series, 'offset'), { better: 'down', digits: 1 }),
+    view === 'ios'
+      ? trendTile(fmt(last.slipsPer100, 1), 'spelling slips per 100', trend(series, 'slipsPer100'), { better: 'down', digits: 1 })
+      : trendTile(String(last.weakLetters), 'weak letters now', trend(series, 'weakLetters'), { better: 'down' }),
   ].join('');
 
   const labels = series.map((p) => pointLabel(p, by));
-  const one = (field, cls = 's-main') => [{ name: '', cls, values: series.map((p) => p[field]) }];
+  const cls = view === 'ios' ? 's-ios' : 's-main';
+  const one = (field) => [{ name: '', cls, values: series.map((p) => p[field]) }];
   lineChart($('#chart-wpm'), { labels, series: one('wpm') });
-  lineChart($('#chart-acc'), { labels, series: one('accuracy'), format: (v) => `${v.toFixed(0)}%`, yMin: Math.max(0, Math.floor((Math.min(...series.map((p) => p.accuracy)) - 5) / 10) * 10), yMax: 100 });
+  lineChart($('#chart-acc'), { labels, series: one('accuracy'), format: (v) => `${v.toFixed(0)}%`, ...accuracyAxis(series.map((p) => p.accuracy)) });
+  $('#miss-legend').innerHTML = '<i class="sw s-aim"></i> aim misses &nbsp; <i class="sw s-slip"></i> spelling slips';
   lineChart($('#chart-miss'), {
     labels,
     series: [
@@ -424,20 +577,89 @@ function renderProgress() {
     ],
     format: (v) => v.toFixed(1),
   });
-  lineChart($('#chart-offset'), { labels, series: one('offset'), format: (v) => v.toFixed(0) });
-  const weakMax = Math.max(2, Math.ceil(Math.max(...series.map((p) => p.weakLetters)) / 2) * 2);
-  lineChart($('#chart-weak'), { labels, series: one('weakLetters'), yMax: weakMax });
+  if (view === 'app') {
+    lineChart($('#chart-offset'), { labels, series: one('offset'), format: (v) => v.toFixed(0) });
+    const weakMax = Math.max(2, Math.ceil(Math.max(...series.map((p) => p.weakLetters)) / 2) * 2);
+    lineChart($('#chart-weak'), { labels, series: one('weakLetters'), yMax: weakMax });
+  }
 
   $('#progress-view .prog-table tbody').innerHTML = series
     .slice()
     .reverse()
     .map(
       (p) => `<tr><td>${pointLabel(p, by)}</td><td>${fmt(p.wpm)}</td><td>${fmt(p.accuracy)}%</td>
-        <td>${p.aimMisses} / ${p.slips}</td><td>${fmt(p.offset, 1)}</td><td>${p.weakLetters}</td></tr>`,
+        <td>${p.aimMisses} / ${p.slips}</td><td>${fmt(p.offset, 1)}</td><td>${view === 'ios' ? '–' : p.weakLetters}</td></tr>`,
     )
     .join('');
 }
 
+function compareRow(name, taps, sub = false) {
+  const st = bucketStats(taps);
+  return `<tr><td class="${sub ? 'sub' : ''}">${name}</td><td>${st.letters}</td><td>${fmt(st.wpm)}</td>
+    <td>${st.accuracy == null ? '–' : `${fmt(st.accuracy, 1)}%`}</td><td>${fmt(st.aimPer100, 1)}</td><td>${fmt(st.slipsPer100, 1)}</td></tr>`;
+}
+
+function worstLetters(taps) {
+  const list = letterMissRates(taps).filter((l) => l.misses).slice(0, 5);
+  return list.length ? list.map((l) => `<span class="pill">${l.letter.toUpperCase()} ${Math.round(l.rate * 100)}%</span>`).join(' ') : 'none yet';
+}
+
+function renderCompare(appTaps, iosTaps, by) {
+  const a = progressSeries(appTaps, { by });
+  const b = progressSeries(iosTaps, { by });
+  const any = a.length || b.length;
+  $('#prog-empty').hidden = !!any;
+  $('#prog-body').hidden = !any;
+  $('#prog-empty').textContent = 'Not enough history yet. Type at least 10 letters with each keyboard, then check back.';
+  if (!any) return;
+
+  // iOS results split by the settings they were typed with.
+  const combos = new Map();
+  for (const t of iosTaps) {
+    const k = `${t.pr ?? 1}${t.ac ?? 1}`;
+    if (!combos.has(k)) combos.set(k, []);
+    combos.get(k).push(t);
+  }
+  const comboRows =
+    combos.size > 1
+      ? [...combos.entries()]
+          .sort()
+          .reverse()
+          .map(([k, taps]) => compareRow(settingsLabel({ pr: k[0] === '1', ac: k[1] === '1' }), taps, true))
+          .join('')
+      : '';
+  const onlyCombo = combos.size === 1 ? ` <span class="n">(${settingsLabel(iosTaps[0])})</span>` : '';
+  $('#prog-compare').innerHTML = `
+    <h3>All time <span>first try, per 100 letters</span></h3>
+    <table>
+      <thead><tr><th></th><th>Letters</th><th>WPM</th><th>Acc</th><th>Aim</th><th>Slips</th></tr></thead>
+      <tbody>
+        ${compareRow('<i class="sw s-main"></i>This app', appTaps)}
+        ${compareRow(`<i class="sw s-ios"></i>iOS keyboard${onlyCombo}`, iosTaps)}
+        ${comboRows}
+      </tbody>
+    </table>
+    <p class="fine">Most missed letters (aim misses only). This app: ${worstLetters(appTaps)}<br />iOS keyboard: ${worstLetters(iosTaps)}</p>
+    <p class="fine">On the iOS keyboard an <b>aim miss</b> is a letter right next to the one you needed. iOS quietly resizes
+      key targets based on what it predicts you’ll type next; this app’s keyboard doesn’t. So if the iOS numbers are
+      worse, its predictions are costing you; if they’re better, they’re helping.${
+        !a.length || !b.length ? ' Type at least 10 letters with each keyboard to see both lines on the charts.' : ''
+      }</p>`;
+
+  const rows = alignSeries(a, b);
+  const labels = rows.map((r) => pointLabel(r, by));
+  const two = (field) => [
+    { name: 'app', cls: 's-main', values: rows.map((r) => r.a?.[field] ?? null) },
+    { name: 'iOS', cls: 's-ios', values: rows.map((r) => r.b?.[field] ?? null) },
+  ];
+  lineChart($('#chart-wpm'), { labels, series: two('wpm') });
+  const acc = two('accuracy');
+  lineChart($('#chart-acc'), { labels, series: acc, format: (v) => `${v.toFixed(0)}%`, ...accuracyAxis(acc.flatMap((x) => x.values)) });
+  $('#miss-legend').innerHTML = '<i class="sw s-main"></i> this app &nbsp; <i class="sw s-ios"></i> iOS keyboard &nbsp; (aim misses only)';
+  lineChart($('#chart-miss'), { labels, series: two('aimPer100'), format: (v) => v.toFixed(1) });
+}
+
+$('#prog-kb').addEventListener('change', renderProgress);
 $('#prog-by').addEventListener('change', renderProgress);
 $('#prog-hand').addEventListener('change', renderProgress);
 
@@ -580,7 +802,7 @@ function backupStatus(msg) {
 }
 
 $('#export').addEventListener('click', async () => {
-  const backup = makeBackup({ taps: state.taps, words: state.words, lastExercise: state.lastExercise, prefs, build: BUILD });
+  const backup = makeBackup({ taps: state.taps, native: state.native, words: state.words, lastExercise: state.lastExercise, prefs, build: BUILD });
   const name = backupFilename();
   const text = JSON.stringify(backup);
   const file = new File([text], name, { type: 'application/json' });
@@ -614,6 +836,8 @@ $('#import-file').addEventListener('change', async (e) => {
     const data = parseBackup(JSON.parse(await f.text()));
     const merged = mergeTaps(state.taps, data.taps);
     state.taps = saveTaps(merged.taps);
+    const mergedNative = mergeTaps(state.native, data.native);
+    state.native = saveNative(mergedNative.taps);
     state.words = mergeWords(state.words, data.words);
     saveWordStats(state.words);
     if (!state.lastExercise && data.lastExercise) {
@@ -621,8 +845,10 @@ $('#import-file').addEventListener('change', async (e) => {
       saveLastExercise(state.lastExercise);
     }
     backupStatus(
-      merged.added
-        ? `Restored ${merged.added} tap${merged.added === 1 ? '' : 's'} and word history from ${f.name}. Anything already here was kept.`
+      merged.added || mergedNative.added
+        ? `Restored ${merged.added} tap${merged.added === 1 ? '' : 's'}${
+            mergedNative.added ? `, ${mergedNative.added} iOS keyboard keystroke${mergedNative.added === 1 ? '' : 's'}` : ''
+          } and word history from ${f.name}. Anything already here was kept.`
         : `Nothing new in ${f.name}: everything in it is already here.`,
     );
     renderMap();
@@ -635,6 +861,8 @@ $('#clear').addEventListener('click', () => {
   if (btn.dataset.armed) {
     clearTaps();
     clearWordStats();
+    clearNative();
+    state.native = [];
     state.taps = [];
     state.words = {};
     delete btn.dataset.armed;
@@ -665,6 +893,9 @@ window.addEventListener('resize', layoutAll);
 document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
 
 layoutAll();
+if (prefs.keyboard !== 'ios') prefs.keyboard = 'app';
+document.body.dataset.keyboard = prefs.keyboard;
+for (const b of document.querySelectorAll('[data-kb-btn]')) b.setAttribute('aria-pressed', String(b.dataset.kbBtn === prefs.keyboard));
 showTab('practice');
 setHand(['left', 'right', 'both'].includes(prefs.hand) ? prefs.hand : 'both');
 if (!state.session) nextPrompt();
