@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Tap Trainer" />
+    <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+    <title>Tap Trainer</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icon-180.png" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body data-tab="practice">
+    <header class="top">
+      <nav class="tabs" role="tablist">
+        <button role="tab" data-tab-btn="practice" aria-selected="true">Practice</button>
+        <button role="tab" data-tab-btn="map" aria-selected="false">Tap map</button>
+      </nav>
+    </header>
+
+    <main id="practice" class="view">
+      <div class="controls">
+        <select id="source" aria-label="What to type">
+          <option value="sentences">Sentences</option>
+          <option value="top row">Drill: top row</option>
+          <option value="home row">Drill: home row</option>
+          <option value="bottom row">Drill: bottom row</option>
+          <option value="neighbours">Drill: neighbours</option>
+        </select>
+        <label class="toggle"><input type="checkbox" id="show-taps" /> Show my taps</label>
+        <button id="skip" class="link">Skip</button>
+      </div>
+
+      <div id="prompt" class="prompt" aria-live="polite"></div>
+
+      <div class="stats">
+        <div><b id="wpm">0</b><span>WPM</span></div>
+        <div><b id="acc">100%</b><span>accuracy</span></div>
+        <div><b id="misses">0</b><span>misses</span></div>
+      </div>
+
+      <div id="done-banner" class="done-banner" hidden>
+        <p>Done. Tap <b>return</b> for the next one.</p>
+        <div class="row">
+          <button id="next">Next prompt</button>
+          <button id="to-map" class="secondary">See tap map</button>
+        </div>
+      </div>
+
+      <p class="hint">
+        With <b>Show my taps</b> on, a dot marks exactly where each touch landed. Green means it hit the key you
+        needed; red means it didn't, and the key you needed gets outlined.
+      </p>
+    </main>
+
+    <section id="map-view" class="view">
+      <div id="map-summary"></div>
+      <div class="map-controls">
+        <select id="range" aria-label="Which taps">
+          <option value="all">All taps</option>
+          <option value="last200">Last 200 taps</option>
+          <option value="session">This visit only</option>
+        </select>
+        <label class="toggle"><input type="checkbox" id="misses-only" /> Misses only</label>
+      </div>
+      <div class="map-wrap"><svg id="map" role="img" aria-label="Tap map"></svg></div>
+      <p class="legend">
+        <span class="sw hit"></span> hit &nbsp; <span class="sw miss"></span> miss &nbsp;
+        <span class="sw mean"></span> your average landing point (line from key centre).
+        Dots are drawn relative to the key you <i>meant</i> to hit. <span id="focus-label"></span>
+      </p>
+
+      <table id="key-table">
+        <thead>
+          <tr><th>Key</th><th>Taps</th><th>Miss</th><th>Avg aim</th><th>Mostly hit instead</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+
+      <div class="row end">
+        <button id="export" class="secondary">Export JSON</button>
+        <button id="clear" class="danger">Clear data</button>
+      </div>
+      <p class="fine">
+        Taps are stored only on this device. This keyboard uses fixed key sizes; the real iOS keyboard also quietly
+        enlarges the keys it predicts you'll type next, so treat this as a measure of your raw aim.
+      </p>
+    </section>
+
+    <footer class="kb-dock"><div id="keyboard"></div></footer>
+
+    <script type="module" src="src/app.js"></script>
+  </body>
+</html>

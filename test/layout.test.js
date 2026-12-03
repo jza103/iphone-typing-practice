@@ -1,0 +1,86 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { computeLayout, hitTest, keyById, center, ROWS } from '../src/layout.js';
+
+const L = computeLayout(414);
+
+test('has every letter, space and the modifier keys', () => {
+  for (const c of ROWS.flat()) assert.ok(keyById(L, c), c);
+  for (const id of ['space', 'shift', 'delete', 'numbers', 'return']) assert.ok(keyById(L, id), id);
+});
+
+// Pixel edges measured from Jason's iPhone 11 screenshot (2x), halved to points.
+const MEASURED_414 = {
+  q: [13, 81, 104, 193], p: [746, 814, 104, 193],
+  a: [54, 122, 216, 305], l: [705, 773, 216, 305],
+  shift: [13, 106, 328, 417], z: [135, 204, 328, 417], m: [624, 692, 328, 417], delete: [721, 814, 328, 417],
+  numbers: [13, 204, 440, 529], space: [217, 611, 440, 529], return: [624, 814, 440, 529],
+};
+
+test('at 414pt wide, keys match the iPhone 11 screenshot within 1pt', () => {
+  const L414 = computeLayout(414);
+  for (const [id, [x0, x1, y0, y1]] of Object.entries(MEASURED_414)) {
+    const k = keyById(L414, id);
+    const got = [k.x, k.x + k.w, k.y, k.y + k.h];
+    const want = [x0 / 2, (x1 + 1) / 2, y0 / 2, (y1 + 1) / 2];
+    got.forEach((v, i) => assert.ok(Math.abs(v - want[i]) <= 1, `${id} edge ${i}: ${v} vs ${want[i]}`));
+  }
+  assert.equal(L414.height, 345);
+});
+
+test('keys do not overlap', () => {
+  for (const a of L.keys) {
+    for (const b of L.keys) {
+      if (a === b) continue;
+      const overlap = a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+      assert.ok(!overlap, `${a.id} overlaps ${b.id}`);
+    }
+  }
+});
+
+test('touches just above the top row hit the predictive bar, like iOS', () => {
+  const q = keyById(L, 'q');
+  assert.equal(hitTest(L, q.x + 5, q.y - 2).id, 'q');
+  assert.equal(hitTest(L, q.x + 5, q.y - 7).id, 'suggest');
+});
+
+test('a tap at the centre of each key registers that key', () => {
+  for (const k of L.keys) {
+    const c = center(k);
+    assert.equal(hitTest(L, c.x, c.y).id, k.id);
+  }
+});
+
+test('taps in the gap go to the nearest key (no dead zones)', () => {
+  const s = keyById(L, 's');
+  const d = keyById(L, 'd');
+  const gapMid = (s.x + s.w + d.x) / 2;
+  const y = center(s).y;
+  assert.equal(hitTest(L, gapMid - 0.5, y).id, 's');
+  assert.equal(hitTest(L, gapMid + 0.5, y).id, 'd');
+});
+
+test('a tap just right of a key edge registers the neighbour', () => {
+  const n = keyById(L, 'n');
+  const c = center(n);
+  // Aim for n but land 0.6 key-widths to the right -> m.
+  assert.equal(hitTest(L, c.x + n.w * 0.6 + 3, c.y).id, 'm');
+});
+
+test('taps outside the keyboard snap to the nearest key', () => {
+  assert.equal(hitTest(L, 30, -20).id, 'suggest');
+  assert.equal(hitTest(L, 500, 240).id, 'return');
+});
+
+test('home row is inset by half a key relative to the top row', () => {
+  const q = keyById(L, 'q');
+  const a = keyById(L, 'a');
+  assert.ok(Math.abs(a.x - (q.x + (q.w + 6) / 2)) < 1e-9);
+});
+
+test('scales to other widths', () => {
+  const small = computeLayout(320);
+  const big = computeLayout(430);
+  assert.ok(keyById(small, 'q').w < keyById(big, 'q').w);
+  assert.equal(small.height, big.height);
+});
