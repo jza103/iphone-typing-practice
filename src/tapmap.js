@@ -34,6 +34,8 @@ export function projectTap(layout, tap) {
  * @param {{ width:number, focus?:string|null, missesOnly?:boolean, onKey?:(id)=>void }} opts
  */
 export function drawTapMap(svg, taps, { width, focus = null, only = null, missesOnly = false, onKey, bar = true } = {}) {
+  // Show the misses-only average when looking at misses or zoomed in on a key.
+  const showMissMean = missesOnly || !!focus;
   const layout = computeLayout(width, { bar });
   svg.replaceChildren();
   svg.setAttribute('viewBox', `0 0 ${width} ${layout.height}`);
@@ -75,7 +77,7 @@ export function drawTapMap(svg, taps, { width, focus = null, only = null, misses
   const biasG = el('g', {}, 'map-bias');
   for (const [id, s] of summary) {
     if (focus && id !== focus) continue;
-    if (s.count < 3) continue;
+    if (s.count < 3 && !(showMissMean && s.misses)) continue;
     const key = keyById(layout, id);
     if (!key) continue;
     const c = center(key);
@@ -84,6 +86,11 @@ export function drawTapMap(svg, taps, { width, focus = null, only = null, misses
     biasG.append(el('line', { x1: c.x, y1: c.y, x2: m.x, y2: m.y }, 'bias-line'));
     biasG.append(el('circle', { cx: c.x, cy: c.y, r: 1.5 }, 'bias-center'));
     biasG.append(el('circle', { cx: m.x, cy: m.y, r: 3.5 }, 'bias-mean'));
+    if (showMissMean && s.misses >= 1) {
+      const mm = { x: c.x + s.missMeanDx * sx, y: c.y + s.missMeanDy };
+      biasG.append(el('line', { x1: c.x, y1: c.y, x2: mm.x, y2: mm.y }, 'miss-line'));
+      biasG.append(el('rect', { x: mm.x - 3.5, y: mm.y - 3.5, width: 7, height: 7, transform: `rotate(45 ${mm.x} ${mm.y})` }, 'miss-mean'));
+    }
   }
   svg.append(biasG);
   return layout;

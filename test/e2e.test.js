@@ -52,6 +52,13 @@ async function phonePage() {
   return { page, errors };
 }
 
+// Tap just past the edge of a key, toward the middle of the keyboard: an aim miss onto its neighbor.
+async function nearMiss(page, id) {
+  const c = await keyCenter(page, id);
+  const side = c.x < 207 ? 1 : -1;
+  await page.touchscreen.tap(c.x + side * (c.w * 0.75 + 3), c.y);
+}
+
 async function keyCenter(page, id) {
   return page.$eval(`.key[data-id="${id}"]`, (el) => {
     const r = el.getBoundingClientRect();
@@ -136,9 +143,8 @@ test('retype mode adds missed words back into the prompt', { skip: !playwright }
   const text = await page.evaluate(() => window.__trainer.state.session.text);
   const firstWord = text.split(' ')[0];
   const id = (ch) => (ch === ' ' ? 'space' : ch);
-  // Miss once with the delete key, then type the first word correctly.
-  const del = await keyCenter(page, 'delete');
-  await page.touchscreen.tap(del.x, del.y);
+  // Miss once onto a neighbor of the first letter, then type the first word correctly.
+  await nearMiss(page, firstWord[0]);
   for (const ch of firstWord) {
     const k = await keyCenter(page, id(ch));
     await page.touchscreen.tap(k.x, k.y);
@@ -166,7 +172,7 @@ test('weak spots, hand modes and the prediction bar toggle', { skip: !playwright
   await page.click('[data-hand="left"]');
   const text = await page.evaluate(() => window.__trainer.state.session.text);
   const word = text.split(' ')[0];
-  await tapKey('delete');
+  await nearMiss(page, word[0]);
   for (const ch of word) await tapKey(id(ch));
   await tapKey('space');
   const st = await page.evaluate(() => window.__trainer.state);
@@ -269,6 +275,43 @@ test('tap map "Last exercise" shows only that exercise, limited to the drilled l
   await page.click('[data-tab-btn="map"]');
   await page.selectOption('#range', 'exercise');
   assert.equal(await page.locator('#map circle.tap').count(), expectDots);
+  assert.deepEqual(errors, []);
+  await page.context().close();
+});
+
+test('pressing shift (or another non-letter key) on purpose is not a miss', { skip: !playwright }, async () => {
+  const { page, errors } = await phonePage();
+  const text = await page.evaluate(() => window.__trainer.state.session.text);
+  for (const k of ['shift', 'return', 'numbers']) {
+    const c = await keyCenter(page, k);
+    await page.touchscreen.tap(c.x, c.y);
+  }
+  const st = await page.evaluate(() => ({ pos: window.__trainer.state.session.pos, taps: window.__trainer.state.taps.length, s: window.__trainer.state.session.stats() }));
+  if (!'azq'.includes(text[0])) {
+    assert.equal(st.taps, 0);
+    assert.equal(st.s.misses + st.s.slips, 0);
+  }
+  assert.equal(st.pos, 0);
+  assert.deepEqual(errors, []);
+  await page.context().close();
+});
+
+test('tap map draws a misses-only average when Misses only is on', { skip: !playwright }, async () => {
+  const { page, errors } = await phonePage();
+  const text = await page.evaluate(() => window.__trainer.state.session.text);
+  const id = (ch) => (ch === ' ' ? 'space' : ch);
+  await nearMiss(page, id(text[0]));
+  for (const ch of text.slice(0, 8)) {
+    const c = await keyCenter(page, id(ch));
+    await page.touchscreen.tap(c.x, c.y);
+  }
+  await page.click('[data-tab-btn="map"]');
+  assert.equal(await page.locator('#map .miss-mean').count(), 0);
+  await page.check('#misses-only');
+  assert.equal(await page.locator('#map .miss-mean').count(), 1);
+  assert.equal(await page.locator('#aim-col').textContent(), 'Avg miss');
+  assert.match(await page.locator('#key-table tbody').textContent(), /%\s*\(1\)/);
+  assert.match(await page.locator('#map-summary').textContent(), /1\s*misses \(/);
   assert.deepEqual(errors, []);
   await page.context().close();
 });

@@ -8,6 +8,7 @@
   --hit: #1f9d55;
   --miss: #e5383b;
   --slip: #f2a10c;
+  --missmean: #bf5af2;
   --mean: #0a84ff;
   --kb-bg: #d1d4d9;
   --kb-edge: #c3c6cc;
@@ -241,3 +242,10 @@ table.list .emptycell { color: var(--muted); }
 .stats div { padding: 5px 8px; gap: 4px; }
 .stats b { font-size: 15px; }
 .stats span { font-size: 11px; }
+
+.miss-line { stroke: var(--missmean); stroke-width: 2; stroke-dasharray: 3 2; }
+.miss-mean { fill: var(--surface); stroke: var(--missmean); stroke-width: 2; }
+.sw.missmean { background: var(--surface); border: 2px solid var(--missmean); border-radius: 2px; transform: rotate(45deg); width: 9px; height: 9px; }
+.tiles { flex-wrap: wrap; }
+.tiles .tile { flex: 1 1 40%; }
+td .n { color: var(--muted); font-weight: 400; font-size: 12px; }

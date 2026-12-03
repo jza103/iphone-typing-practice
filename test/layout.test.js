@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { computeLayout, hitTest, keyById, center, ROWS, classifyMiss } from '../src/layout.js';
+import { computeLayout, hitTest, keyById, center, ROWS, classifyMiss, isSlipTap } from '../src/layout.js';
 
 const L = computeLayout(414);
 
@@ -100,4 +100,15 @@ test('classifyMiss: near neighbors are aim misses, far keys are spelling slips',
   // Anything more than a key width past the target's edge is a slip, even on a neighbor's far side.
   const i = keyById(L, 'i');
   assert.equal(classifyMiss(L, o, i.x + 2, at('i').y), 'slip');
+});
+
+test('isSlipTap judges old taps (no slip field) from their offsets', () => {
+  const kw = 34.7, kh = 45;
+  const base = { keyW: kw, keyH: kh };
+  assert.equal(isSlipTap({ ...base, intended: 'y', registered: 'o', dx: 81, dy: 0 }), true, 'two keys over');
+  assert.equal(isSlipTap({ ...base, intended: 'y', registered: 'space', dx: -30, dy: 168 }), true, 'three rows down');
+  assert.equal(isSlipTap({ ...base, intended: 'y', registered: 'u', dx: 24, dy: 3 }), false, 'neighbor');
+  assert.equal(isSlipTap({ ...base, intended: 'y', registered: 'y', dx: 90, dy: 0 }), false, 'a hit is never a slip');
+  assert.equal(isSlipTap({ ...base, intended: 'y', registered: 'o', dx: 81, dy: 0, slip: 0 }), false, 'explicit flag wins');
+  assert.equal(isSlipTap({ ...base, intended: 'y', registered: 'u', dx: 1, dy: 1, slip: 1 }), true);
 });
